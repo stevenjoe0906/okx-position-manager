@@ -70,6 +70,7 @@ with sync_playwright() as pw:
     stop.evaluate("el=>{el.value='45.89';el.dispatchEvent(new Event('input',{bubbles:true}))}")
     expect(size).to_have_value("25")
     size.fill("17")
+    size.blur()
     entry.evaluate("el=>el.value='47.890'")
     page.wait_for_timeout(500)
     expect(size).to_have_value("17")
