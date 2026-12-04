@@ -41,7 +41,7 @@
     for (const pattern of [/\bTrigger\s+price\s*\(USDT\)/gi, /\bSL\s+price\s*\(USDT\)/gi]) {
       only([...formText.matchAll(pattern)]);
     }
-    const labels = [...root.innerText.matchAll(/\bAmount\s*\(\s*([^()]+?)\s*\)/gi)];
+    const labels = [...size.closest(".size-input").innerText.matchAll(/\bAmount\s*\(\s*([^()]+?)\s*\)/gi)];
     if (only(labels)[1] !== base) throw Error("Unsupported amount unit");
     const row = only(all('[data-testid="max-asset"]'));
     const spans = all('[data-testid="max-asset"] span[class*="index_value__"]');
@@ -58,7 +58,9 @@
       step: size.step && size.step !== "any" ? positive(size.step) :
         (size.type === "number" && !size.step ? positive("1") : null),
       min: size.min ? decimal(size.min) : 0n,
-      max: size.max ? positive(size.max) : null,
+      // OKX uses the literal Infinity for an unbounded text input.
+      max: !size.max || (size.type === "text" && size.max === "Infinity")
+        ? null : positive(size.max),
       amount: size.value};
   }
 

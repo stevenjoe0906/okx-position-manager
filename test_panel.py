@@ -9,7 +9,10 @@ html = """
 Trigger price(USDT)<input aria-label="triggerPrice" value="47.39">
 <br>SL price (USDT)<input aria-label="Stop loss" value="46.89">
 <div data-testid="max-asset">Available <span class="index_value__abc">10,000 USDT</span></div>
-<div class="size-input"><label>Amount (SOXS)</label><input name="size" step="1"></div>
+<div class="size-input"><label><div role="combobox"><span>Amount (SOXS)</span></div></label>
+<label for="qty"> Amount</label>
+<input type="hidden" readonly>
+<input id="qty" type="text" inputmode="decimal" name="size" step="1" min="0" max="Infinity"></div>
 </form>
 <script>
 window.events = [];
@@ -68,7 +71,7 @@ with sync_playwright() as pw:
         click()
         blank()
     stop.fill("46.89")
-    for selector,bad in [("label","Amount (USDT)"),(".index_value__abc","100 BTC"),
+    for selector,bad in [("[role=combobox] span","Amount (USDT)"),(".index_value__abc","100 BTC"),
                           (".order-settings-box button","0x")]:
         el = page.locator(selector)
         old = el.inner_text()
@@ -76,6 +79,14 @@ with sync_playwright() as pw:
         click()
         blank()
         el.evaluate("(el,t)=>el.textContent=t",old)
+    size.evaluate("el=>el.max='99'")
+    click()
+    expect(panel.locator(".note")).to_contain_text("outside")
+    blank()
+    size.evaluate("el=>el.max='NaN'")
+    click()
+    blank()
+    size.evaluate("el=>el.max='Infinity'")
     info["minSz"]="101"
     click()
     expect(panel.locator(".note")).to_contain_text("outside")
