@@ -6,8 +6,8 @@ html = """
 <body style="font:12px Arial;margin:12px;width:289px">
 <form class="place-order-inner-common">
 <div class="order-settings-box"><button>3x</button></div>
-<input aria-label="triggerPrice" value="47.39">
-<input aria-label="Stop loss" value="46.89">
+Trigger price(USDT)<input aria-label="triggerPrice" value="47.39">
+<br>SL price (USDT)<input aria-label="Stop loss" value="46.89">
 <div data-testid="max-asset">Available <span class="index_value__abc">10,000 USDT</span></div>
 <div class="size-input"><label>Amount (SOXS)</label><input name="size" step="1"></div>
 </form>

@@ -37,6 +37,10 @@
         throw Error("Inactive input");
     }
     const base = instrument();
+    const formText = root.innerText;
+    for (const pattern of [/\bTrigger\s+price\s*\(USDT\)/gi, /\bSL\s+price\s*\(USDT\)/gi]) {
+      only([...formText.matchAll(pattern)]);
+    }
     const labels = [...root.innerText.matchAll(/\bAmount\s*\(\s*([^()]+?)\s*\)/gi)];
     if (only(labels)[1] !== base) throw Error("Unsupported amount unit");
     const row = only(all('[data-testid="max-asset"]'));
