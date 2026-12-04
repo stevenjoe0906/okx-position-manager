@@ -6,12 +6,34 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "okx-position-manager@stevenjoe0906.github.io",
-      "data_collection_permissions": {"required": ["none"]}
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
-  "content_scripts": [{
-    "matches": ["https://www.okx.com/*", "https://okx.com/*"],
-    "js": ["math.js", "panel.js"],
-    "css": ["panel.css"]
-  }]
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.okx.com/*",
+        "https://okx.com/*"
+      ],
+      "js": [
+        "math.js",
+        "panel.js"
+      ],
+      "css": [
+        "panel.css"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "64": "icon-64.png",
+    "96": "icon-96.png",
+    "128": "icon-128.png"
+  }
 }
