@@ -1,0 +1,201 @@
+(() => {
+  "use strict";
+  const id = "position-manager-area";
+  const names = ["Direction", "Stop Loss Distance", "Risk Amount", "Position Amount",
+    "Position Value", "Margin Required", "Margin Usage"];
+  let selected = 50;
+  let root, panel, buttons, values, high, invalid, message, current, pending;
+
+  function visible(node) {
+    return node.getClientRects().length && !node.closest('[hidden],[inert],[aria-hidden="true"]') &&
+      node.checkVisibility({opacityProperty: true, visibilityProperty: true});
+  }
+
+  function only(nodes) {
+    if (nodes.length !== 1) throw Error("Missing or ambiguous field");
+    return nodes[0];
+  }
+
+  function instrument() {
+    return location.pathname.match(/\/trade-swap\/([a-z0-9]+)-usdt-swap\/?$/i)?.[1].toUpperCase();
+  }
+
+  function active() {
+    if (!instrument()) return;
+    const forms = Array.from(document.querySelectorAll(".place-order-inner-common")).filter(visible);
+    if (forms.length === 1) return forms[0];
+  }
+
+  function read() {
+    if (active() !== root || panel.parentElement !== root) throw Error("Inactive form");
+    const all = selector => Array.from(root.querySelectorAll(selector)).filter(visible);
+    const trigger = only(all('input[aria-label="triggerPrice"]'));
+    const loss = only(all('input[aria-label="Stop loss"]'));
+    const size = only(all('.size-input input[name="size"]'));
+    for (const el of [trigger, loss, size]) {
+      if (el.matches(":disabled") || el.readOnly || el.closest('[aria-disabled="true"]'))
+        throw Error("Inactive input");
+    }
+    const base = instrument();
+    const labels = [...root.innerText.matchAll(/\bAmount\s*\(\s*([^()]+?)\s*\)/gi)];
+    if (only(labels)[1] !== base) throw Error("Unsupported amount unit");
+    const row = only(all('[data-testid="max-asset"]'));
+    const spans = all('[data-testid="max-asset"] span[class*="index_value__"]');
+    const text = spans.length ? only(spans).innerText.trim() :
+      row.innerText.trim().replace(/^Available\s*/, "");
+    const raw = text.match(/^([\d,.]+)\s+USDT$/)?.[1];
+    const lev = only(all(".order-settings-box button")
+      .filter(el => /^\d+(?:\.\d+)?x$/i.test(el.innerText.trim())));
+    const {positive, decimal} = sizing;
+    const entry = positive(trigger.value), stop = positive(loss.value);
+    if (entry === stop) throw Error("Equal prices");
+    return {base, url: location.href, trigger, loss, size, row, lev, entry, stop,
+      balance: positive(raw), leverage: positive(lev.innerText.trim().slice(0,-1)),
+      step: size.step && size.step !== "any" ? positive(size.step) :
+        (size.type === "number" && !size.step ? positive("1") : null),
+      min: size.min ? decimal(size.min) : 0n,
+      max: size.max ? positive(size.max) : null,
+      amount: size.value};
+  }
+
+  function add(parent, tag, cls, text = "") {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text;
+    parent.append(el);
+    return el;
+  }
+
+  function reset(note = "") {
+    pending?.abort();
+    pending = current = null;
+    values.forEach(el => { el.textContent = "--"; el.className = ""; });
+    invalid.hidden = true;
+    message.textContent = note;
+  }
+
+  function select(bps) {
+    selected = bps;
+    buttons.forEach((button, risk) => button.setAttribute("aria-pressed", risk === bps));
+    high.hidden = bps !== 200;
+  }
+
+  function mount() {
+    panel = add(root, "section", "");
+    panel.id = id;
+    panel.setAttribute("aria-label", "Position Manager");
+    high = add(add(panel, "div", "heading", "Risk Per Trade"), "span", "warn", "High Risk");
+    const group = add(panel, "div", "options");
+    buttons = new Map();
+    for (const bps of [25,50,100,200]) {
+      const button = add(group, "button", "", bps / 100 + "%");
+      button.type = "button";
+      buttons.set(bps, button);
+      button.addEventListener("click", event => {
+        event.stopPropagation();
+        if (event.isTrusted) apply(bps);
+      });
+    }
+    const details = add(panel, "div", "");
+    details.setAttribute("aria-live", "polite");
+    invalid = add(add(details, "div", "heading", "Order Details"), "span", "warn", "Invalid Order");
+    values = names.map(name => {
+      const line = add(details, "div", "detail");
+      add(line, "span", "label", name);
+      return add(line, "span", "");
+    });
+    message = add(details, "div", "note");
+    reset();
+    select(selected);
+  }
+
+  function unchanged(snapshot) {
+    if (current !== snapshot) return false;
+    try {
+      const latest = read();
+      if (Object.keys(latest).every(key => latest[key] === snapshot[key])) return true;
+    } catch {}
+    reset();
+    return false;
+  }
+
+  async function apply(bps) {
+    select(bps);
+    reset();
+    let p;
+    try { current = p = read(); } catch { return; }
+    const controller = pending = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    message.textContent = "Checking quantity limits…";
+    let result;
+    try {
+      const url = location.origin + "/api/v5/public/instruments?instType=SWAP&instId=" +
+        p.base + "-USDT-SWAP";
+      const response = await fetch(url, {credentials:"omit", redirect:"error",
+        cache:"no-store", referrerPolicy:"no-referrer", signal:controller.signal});
+      const body = await response.json();
+      if (!response.ok || body.code !== "0" || !Array.isArray(body.data)) throw Error();
+      const rules = sizing.rules(only(body.data), p.base);
+      if (!unchanged(p)) return;
+      try { result = sizing.calculate(p, rules, bps); }
+      catch { message.textContent = "Quantity outside supported limits"; return; }
+    } catch {
+      if (unchanged(p)) message.textContent = "Unable to verify quantity limits";
+      return;
+    } finally {
+      clearTimeout(timer);
+      if (pending === controller) pending = null;
+    }
+
+    if (!result.invalid) {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(p.size, result.amount);
+      p.amount = result.amount;
+      for (const type of ["input","change"]) {
+        p.size.dispatchEvent(new Event(type, {bubbles:true}));
+        try {
+          if (sizing.decimal(p.size.value) !== sizing.decimal(result.amount)) throw Error();
+          p.amount = p.size.value;
+        } catch { reset("Check the OKX amount"); return; }
+        if (!unchanged(p)) return;
+      }
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      if (!unchanged(p)) return;
+    }
+    values.forEach((el,i) => { el.textContent = result.rows[i]; });
+    values[0].className = result.long ? "long" : "short";
+    invalid.hidden = !result.invalid;
+    message.textContent = result.invalid ? "Insufficient available balance" : "";
+    if (result.invalid) values[5].className = values[6].className = "warn";
+  }
+
+  function sync() {
+    const next = active();
+    if (root !== next || (panel && panel.parentElement !== next)) {
+      if (panel) { reset(); panel.remove(); }
+      panel = null;
+      root = next;
+      if (root) mount();
+    }
+    document.querySelectorAll("#" + id).forEach(el => { if (el !== panel) el.remove(); });
+    if (panel && root.lastElementChild !== panel) root.append(panel);
+    if (current) unchanged(current);
+  }
+
+  for (const type of ["input","change"]) {
+    document.addEventListener(type, event => {
+      if (current && root.contains(event.target) &&
+          (event.isTrusted || event.target !== current.size)) reset();
+    }, true);
+  }
+  // Coalesce DOM churn. Poll for silent property changes and SPA navigation.
+  let scheduled = false;
+  new MutationObserver(records => {
+    if (scheduled || !instrument() || !records.some(r =>
+      !panel?.contains(r.target) && (!root?.isConnected || root.contains(r.target)))) return;
+    scheduled = true;
+    requestAnimationFrame(() => { scheduled = false; sync(); });
+  }).observe(document.body, {childList:true, subtree:true, characterData:true});
+  setInterval(() => { if (instrument() || panel) sync(); }, 400);
+  sync();
+})();

@@ -1,0 +1,57 @@
+#position-manager-area {
+  --line: color-mix(in srgb, currentColor 10%, transparent);
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+#position-manager-area .heading,
+#position-manager-area .detail {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+#position-manager-area .heading { font-weight: 600; margin-bottom: 8px; }
+#position-manager-area .options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  padding: 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  margin-bottom: 16px;
+}
+#position-manager-area button {
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#position-manager-area button:hover { background: var(--line); }
+#position-manager-area button:focus-visible { outline: 2px solid currentColor; }
+#position-manager-area button[aria-pressed=true] {
+  background: #fff;
+  color: #111;
+  box-shadow: 0 1px 4px #0002;
+  font-weight: 600;
+}
+#position-manager-area .detail { margin-top: 4px; }
+#position-manager-area .label { opacity: .6; }
+#position-manager-area .detail span:last-child { text-align: right; overflow-wrap: anywhere; }
+#position-manager-area .long { color: #17995a; }
+#position-manager-area .short { color: #ef4867; }
+#position-manager-area .warn,
+#position-manager-area .note { color: #db5c66; }
+#position-manager-area .note:not(:empty) { margin-top: 8px; }
+#position-manager-area [hidden] { display: none; }
