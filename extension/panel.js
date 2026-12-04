@@ -4,7 +4,8 @@
   const names = ["Direction", "Stop Loss Distance", "Risk Amount", "Position Amount",
     "Position Value", "Margin Required", "Margin Usage"];
   let selected = 50;
-  let root, panel, buttons, values, high, invalid, message, current, pending;
+  let root, panel, buttons, values, high, invalid, message, current, cached;
+  const edits = new WeakMap();
 
   function visible(node) {
     return node.getClientRects().length && !node.closest('[hidden],[inert],[aria-hidden="true"]') &&
@@ -73,8 +74,7 @@
   }
 
   function reset(note = "") {
-    pending?.abort();
-    pending = current = null;
+    current = null;
     values.forEach(el => { el.textContent = "--"; el.className = ""; });
     invalid.hidden = true;
     message.textContent = note;
@@ -125,15 +125,9 @@
     return false;
   }
 
-  async function apply(bps) {
-    select(bps);
-    reset();
-    let p;
-    try { current = p = read(); } catch { return; }
-    const controller = pending = new AbortController();
+  async function fetchRules(p) {
+    const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
-    message.textContent = "Checking quantity limits…";
-    let result;
     try {
       const url = location.origin + "/api/v5/public/instruments?instType=SWAP&instId=" +
         p.base + "-USDT-SWAP";
@@ -141,16 +135,40 @@
         cache:"no-store", referrerPolicy:"no-referrer", signal:controller.signal});
       const body = await response.json();
       if (!response.ok || body.code !== "0" || !Array.isArray(body.data)) throw Error();
-      const rules = sizing.rules(only(body.data), p.base);
+      return sizing.rules(only(body.data), p.base);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Share an in-flight lookup across keystrokes. Explicit clicks refresh rules.
+  function getRules(p, refresh) {
+    if (!cached || cached.url !== p.url || refresh || performance.now() >= cached.expires) {
+      const lookup = {url:p.url, expires:performance.now() + 60000};
+      cached = lookup;
+      lookup.promise = fetchRules(p).catch(error => {
+        if (cached === lookup) cached = null;
+        throw error;
+      });
+    }
+    return cached.promise;
+  }
+
+  async function apply(bps, refresh = true) {
+    select(bps);
+    reset();
+    let p;
+    try { current = p = read(); } catch { return; }
+    let result;
+    message.textContent = "Checking quantity limits…";
+    try {
+      const rules = await getRules(p, refresh);
       if (!unchanged(p)) return;
       try { result = sizing.calculate(p, rules, bps); }
       catch { message.textContent = "Quantity outside supported limits"; return; }
     } catch {
       if (unchanged(p)) message.textContent = "Unable to verify quantity limits";
       return;
-    } finally {
-      clearTimeout(timer);
-      if (pending === controller) pending = null;
     }
 
     if (!result.invalid) {
@@ -179,6 +197,7 @@
     const next = active();
     if (root !== next || (panel && panel.parentElement !== next)) {
       if (panel) { reset(); panel.remove(); }
+      cached = null;
       panel = null;
       root = next;
       if (root) mount();
@@ -190,8 +209,17 @@
 
   for (const type of ["input","change"]) {
     document.addEventListener(type, event => {
-      if (current && root.contains(event.target) &&
-          (event.isTrusted || event.target !== current.size)) reset();
+      const field = event.target;
+      if (!root?.contains(field)) return;
+      if (event.isTrusted && visible(field) &&
+          field.matches('input[aria-label="triggerPrice"],input[aria-label="Stop loss"]')) {
+        // A blur change often repeats the last input. Don't overwrite a manual amount.
+        const last = edits.get(field);
+        if (type === "change" && last === field.value) return;
+        edits.set(field, field.value);
+        if (event.isComposing) { reset(); return; }
+        apply(selected, false);
+      } else if (current && (event.isTrusted || field !== current.size)) reset();
     }, true);
   }
   // Coalesce DOM churn. Poll for silent property changes and SPA navigation.

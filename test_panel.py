@@ -48,6 +48,23 @@ with sync_playwright() as pw:
         expect(rows).to_have_text(["--"] * 7)
 
     blank()
+    held = []
+    def hold(route):
+        held.append(route)
+    page.route("**/api/**", hold)
+    entry = page.get_by_label("triggerPrice")
+    with page.expect_request("**/api/**"):
+        entry.fill("47.89")
+    entry.fill("48.89")
+    expect(size).to_have_value("")
+    assert len(held) == 1
+    held[0].fulfill(json={"code":"0","data":[info]})
+    expect(rows.nth(3)).to_have_text("25 SOXS")
+    assert page.evaluate("events") == ["input","change"]
+    page.unroute("**/api/**", hold)
+    entry.fill("47.39")
+    expect(size).to_have_value("100")
+    page.evaluate("events.length=0")
     for risk, qty in [("0.25%","50"),("1%","200"),("2%","400"),("0.5%","100"),("0.5%","100")]:
         click(risk)
         expect(rows.nth(3)).to_have_text(qty+" SOXS")
@@ -59,18 +76,15 @@ with sync_playwright() as pw:
     if os.getenv("SCREENSHOT"):
         panel.screenshot(path=os.environ["SCREENSHOT"])
     stop.fill("47.89")
-    blank()
-    click()
     expect(rows.first).to_have_text("Short")
     stop.fill("47.34")
-    click()
     expect(panel.get_by_text("Invalid Order")).to_be_visible()
     expect(rows.nth(5)).to_have_text("15,796.67 USDT")
     for raw in ["","47.39","0","-2","1,23","Infinity"]:
         stop.fill(raw)
-        click()
         blank()
     stop.fill("46.89")
+    expect(rows.first).to_have_text("Long")
     for selector,bad in [("[role=combobox] span","Amount (USDT)"),(".index_value__abc","100 BTC"),
                           (".order-settings-box button","0x")]:
         el = page.locator(selector)
@@ -95,7 +109,7 @@ with sync_playwright() as pw:
     click()
     expect(panel.locator(".note")).to_contain_text("Unable")
     expect(size).to_have_value("100")
-    assert page.evaluate("events.length") == 12
+    assert page.evaluate("events.length") == 14
     info.update(ctVal="0.03",lotSz="1")
     size.evaluate("el=>el.step='0.01'")
     click()

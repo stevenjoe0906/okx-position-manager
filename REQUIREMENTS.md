@@ -104,13 +104,13 @@ A margin estimate at or below available balance passes this particular check; OK
 
 ### Valid order
 
-Display the calculated details and populate the native amount input when the user clicks a risk option. Verify that OKX accepts the value through its native input state and event handling. The proposed approach is the native HTMLInputElement value setter followed by bubbling input/change events.
+Display the calculated details and populate the native amount input when the user edits either price or clicks a risk option. Verify that OKX accepts the value through its native input state and event handling. The proposed approach is the native HTMLInputElement value setter followed by bubbling input/change events.
 
 The extension must never submit, confirm, amend or cancel an order, change leverage or margin mode, or override the entry/stop loss values. The user remains responsible for reviewing and submitting orders.
 
 ### Stale data
 
-Initial details are `--`. When any calculation input or instrument changes, invalidate stale results and show `--` until the next calculation. Do not silently overwrite the native amount on parameter changes; V1 uses explicit risk-option clicks. An existing native amount may remain after an invalid calculation; the user must review it before submitting.
+Initial details are `--`. When any calculation input or instrument changes, invalidate stale results and show `--` until the next calculation. User edits to either price immediately trigger another calculation at the selected risk. Other parameter changes only invalidate results. Reuse instrument rules for up to 60 seconds on edits and refresh them on clicks. An existing native amount may remain after an invalid calculation; the user must review it before submitting.
 
 ## 6. Acceptance tests
 
@@ -123,7 +123,7 @@ Initial details are `--`. When any calculation input or instrument changes, inva
 - Missing/invalid leverage, balance, amount element, ambiguous form, unsupported unit or unknown precision prevents unsafe writes.
 - Formatted balance values parse correctly; unexpected currency/text is rejected.
 - Quantity is rounded down to verified lot size and rejected if below minimum.
-- Changes to parameters or instruments invalidate stale details without submitting or modifying orders.
+- User price edits refresh sizing. Other changes invalidate stale details. Neither submits or modifies orders.
 - Native OKX state reflects the filled amount; original order functionality remains intact.
 - No API key, automatic submission or unnecessary permissions.
 
@@ -133,4 +133,4 @@ ATR stop loss, daily profit tracking, maximum drawdown tracking, floating window
 
 ## 8. Implementation decisions and verification
 
-The 0.5% default, High Risk styling, exact Order Details field set, available-balance sizing, fee exclusion, base-asset-only support, quantity rounding and click-only calculation are the proposed V1 defaults from the requirements discussion. Stale-data invalidation and rejecting ambiguous or unsupported forms are safety implementation defaults. Verify them in development alongside live DOM selectors, input event handling, instrument constraints and OKX rendering behavior. Test in demo trading before relying on live order sizing.
+The 0.5% default, High Risk styling, exact Order Details field set, available-balance sizing, fee exclusion, base-asset-only support, quantity rounding and automatic calculation on price edits are the proposed V1 defaults from the requirements discussion. Stale-data invalidation and rejecting ambiguous or unsupported forms are safety implementation defaults. Verify them in development alongside live DOM selectors, input event handling, instrument constraints and OKX rendering behavior. Test in demo trading before relying on live order sizing.
