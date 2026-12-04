@@ -110,7 +110,7 @@ The extension must never submit, confirm, amend or cancel an order, change lever
 
 ### Stale data
 
-Initial details are `--`. When any calculation input or instrument changes, invalidate stale results and show `--` until the next calculation. User edits to either price immediately trigger another calculation at the selected risk. Other parameter changes only invalidate results. Reuse instrument rules for up to 60 seconds on edits and refresh them on clicks. An existing native amount may remain after an invalid calculation; the user must review it before submitting.
+Initial details are `--`. When any calculation input or instrument changes, invalidate stale results and show `--` until the next calculation. Changes to either price, including chart-driven updates, immediately trigger another calculation at the selected risk. Other parameter changes only invalidate results. Reuse instrument rules for up to 60 seconds on edits and refresh them on clicks. An existing native amount may remain after an invalid calculation; the user must review it before submitting.
 
 ## 6. Acceptance tests
 

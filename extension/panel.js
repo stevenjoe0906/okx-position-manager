@@ -155,6 +155,7 @@
   }
 
   async function apply(bps, refresh = true) {
+    watched = priceSnapshot();
     select(bps);
     reset();
     let p;
@@ -193,17 +194,48 @@
     if (result.invalid) values[5].className = values[6].className = "warn";
   }
 
+  // Chart drags can change .value without an event or DOM mutation.
+  let watched;
+  function priceSnapshot() {
+    if (!root) return;
+    const fields = ["triggerPrice", "Stop loss"].map(label =>
+      Array.from(root.querySelectorAll('input[aria-label="' + label + '"]')).filter(visible));
+    if (fields.some(list => list.length !== 1)) return;
+    const [[trigger], [loss]] = fields;
+    return {url:location.href, trigger, loss, entry:trigger.value, stop:loss.value};
+  }
+
+  function samePrice(a, b) {
+    if (a === b) return true;
+    try { return sizing.decimal(a) === sizing.decimal(b); }
+    catch { return false; }
+  }
+
+  function checkPrices() {
+    const old = watched;
+    watched = priceSnapshot();
+    if (!old || !watched || old.url !== watched.url ||
+        old.trigger !== watched.trigger || old.loss !== watched.loss) return;
+    if (!samePrice(old.entry, watched.entry) || !samePrice(old.stop, watched.stop)) {
+      edits.set(watched.trigger, watched.entry);
+      edits.set(watched.loss, watched.stop);
+      apply(selected, false);
+    }
+  }
+
   function sync() {
     const next = active();
     if (root !== next || (panel && panel.parentElement !== next)) {
       if (panel) { reset(); panel.remove(); }
       cached = null;
+      watched = null;
       panel = null;
       root = next;
       if (root) mount();
     }
     document.querySelectorAll("#" + id).forEach(el => { if (el !== panel) el.remove(); });
     if (panel && root.lastElementChild !== panel) root.append(panel);
+    checkPrices();
     if (current) unchanged(current);
   }
 
@@ -217,9 +249,12 @@
         const last = edits.get(field);
         if (type === "change" && last === field.value) return;
         edits.set(field, field.value);
-        if (event.isComposing) { reset(); return; }
+        if (event.isComposing) { watched = priceSnapshot(); reset(); return; }
         apply(selected, false);
-      } else if (current && (event.isTrusted || field !== current.size)) reset();
+      } else if (event.isTrusted) {
+        watched = priceSnapshot();
+        if (current) reset();
+      } else if (current && field !== current.size) unchanged(current);
     }, true);
   }
   // Coalesce DOM churn. Poll for silent property changes and SPA navigation.
@@ -230,6 +265,11 @@
     scheduled = true;
     requestAnimationFrame(() => { scheduled = false; sync(); });
   }).observe(document.body, {childList:true, subtree:true, characterData:true});
+  // Cheap fast path: only read two input properties until a value changes.
+  setInterval(() => {
+    if (watched && !document.hidden &&
+        (watched.entry !== watched.trigger.value || watched.stop !== watched.loss.value)) sync();
+  }, 50);
   setInterval(() => { if (instrument() || panel) sync(); }, 400);
   sync();
 })();

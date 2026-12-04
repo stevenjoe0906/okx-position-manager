@@ -64,6 +64,24 @@ with sync_playwright() as pw:
     page.unroute("**/api/**", hold)
     entry.fill("47.39")
     expect(size).to_have_value("100")
+    # Chart updates may set only the property or emit an untrusted event.
+    entry.evaluate("el=>{el.value='48.89';el.value='47.89'}")
+    expect(size).to_have_value("50")
+    stop.evaluate("el=>{el.value='45.89';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(size).to_have_value("25")
+    size.fill("17")
+    entry.evaluate("el=>el.value='47.890'")
+    page.wait_for_timeout(500)
+    expect(size).to_have_value("17")
+    blank()
+    stop.evaluate("el=>el.value=''")
+    page.wait_for_timeout(100)
+    expect(size).to_have_value("17")
+    page.evaluate("""() => {
+      document.querySelector('[aria-label="triggerPrice"]').value='47.39';
+      document.querySelector('[aria-label="Stop loss"]').value='46.89';
+    }""")
+    expect(rows.nth(3)).to_have_text("100 SOXS")
     page.evaluate("events.length=0")
     for risk, qty in [("0.25%","50"),("1%","200"),("2%","400"),("0.5%","100"),("0.5%","100")]:
         click(risk)

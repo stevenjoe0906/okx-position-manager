@@ -8,14 +8,14 @@ See [V1 requirements](REQUIREMENTS.md).
 
 1. Download and unpack this branch. Open `about:debugging#/runtime/this-firefox` in Firefox, choose **Load Temporary Add-on**, and select `extension/manifest.json`. Reload OKX and allow site access if prompted. Temporary installs end when Firefox restarts.
 2. Choose Trigger, enable TP/SL and use absolute USDT prices and base-asset Amount. Enter the trigger and stop prices.
-3. Typing either price automatically resizes at the selected risk (initially 0.5%). Click any percentage to recalculate and refresh quantity limits. Verify direction, quantity and OKX's own order value. The extension never clicks a trading button.
+3. Changing either price by typing or dragging a chart line automatically resizes at the selected risk (initially 0.5%). Click any percentage to recalculate and refresh quantity limits. Verify direction, quantity and OKX's own order value. The extension never clicks a trading button.
 4. Change the pair or leverage and check that the details clear. **The old amount may still be in OKX.** Recalculate and review before submitting. Also check an empty stop and a stop close enough to exceed available margin.
 
 ## Limits and privacy
 
 Sizing uses available USDT and assumes execution at the trigger and stop prices. Risk Amount is the target budget. Quantity rounds down. Fees and slippage are excluded. Actual loss can exceed the budget and margin is only an estimate.
 
-Price edits reuse verified rules for up to 60 seconds. A cache miss or valid click requests [public instrument metadata](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments) from the current OKX origin without credentials. Only the instrument ID and type are sent. No keys, storage or private endpoints. The extension supports live-listed linear swaps with base-denominated contract value and multiplier 1. It checks minimum and lot size against native constraints. Demo-specific rules may differ.
+Any programmatic price change in the same active fields can also trigger resizing. Price edits reuse verified rules for up to 60 seconds. A cache miss or valid click requests [public instrument metadata](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments) from the current OKX origin without credentials. Only the instrument ID and type are sent. No keys, storage or private endpoints. The extension supports live-listed linear swaps with base-denominated contract value and multiplier 1. It checks minimum and lot size against native constraints. Demo-specific rules may differ.
 
 Dashes mean there is no current result. Check the English field labels, unit, balance, prices and leverage. Missing or ambiguous controls, unavailable metadata and unsupported units prevent sizing. DOM selectors and native event handling need verification on the actual site. Reading back the input cannot prove OKX accepted the quantity internally.
 
