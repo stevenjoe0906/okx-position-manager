@@ -90,7 +90,7 @@
 
   let clipboardMode = "Auto", clipboardURL;
   function clipboardControl(form, host) {
-    add(host, "div", "heading", "Clipboard SL · 1.3.1 · 5%");
+    add(host, "div", "heading", "Stop Loss from Clipboard");
     const controls = add(host, "div", "options");
     const note = add(host, "div", "clipboard-status");
     const say = text => { if (note.textContent !== text) note.textContent = text; };
@@ -108,6 +108,7 @@
     for (const side of ["Off", "Auto", "Long", "Short"]) {
       const button = add(controls, "button", "", side);
       button.type = "button";
+      button.dataset.mode = side;
       button.onclick = event => {
         event.stopPropagation();
         if (event.isTrusted) choose(side);
@@ -198,7 +199,7 @@
             retained = now.box.checked && owned?.price === price && visible(owned.field) &&
               form.contains(owned.field) && sizing.positive(owned.field.value) === price;
           } catch { /* Cleared or reformatted by OKX. */ }
-          say(retained ? direction + " · SL filled · verify Amount below." :
+          say(retained ? "" :
             "SL not retained · check OKX, then reselect mode.");
           return;
         }
@@ -229,7 +230,7 @@
         loss.dispatchEvent(new Event("change", {bubbles:true}));
         if (sizing.positive(loss.value) !== price) throw Error();
         owned = {field:loss, price, url:s.url};
-        say(direction + " · Clipboard SL applied. Review SL and Amount.");
+        say("");
         apply(selected, false);
       } catch {
         if (session === s) say("Check Trigger and SL price fields.");
@@ -258,7 +259,7 @@
     clipboardControl(root, panel);
     const details = add(panel, "div", "");
     details.setAttribute("aria-live", "polite");
-    invalid = add(add(details, "div", "heading", "Order Details · USDT"), "span", "warn", "Invalid Order");
+    invalid = add(add(details, "div", "heading", "Order Details"), "span", "warn", "Invalid Order");
     details.className = "summary";
     values = [];
     function metric(parent, i) {
@@ -269,7 +270,6 @@
     }
     const position = add(details, "div", "position");
     add(position, "span", "", "Position");
-    metric(position, 0);
     metric(position, 3);
     const cards = add(details, "div", "cards");
     function card(title, cls) {
@@ -375,7 +375,7 @@
       if (!unchanged(p)) return;
     }
     values.forEach((el,i) => { el.textContent = (i === 5 || i === 10) ? result.rows[i].replace(" USDT", "") : result.rows[i]; });
-    values[3].className = values[0].className = result.long ? "long" : "short";
+    values[3].className = result.long ? "long" : "short";
     invalid.hidden = !result.invalid;
     message.textContent = [result.invalid ? "Insufficient available balance." : "", result.rounding].filter(Boolean).join(" ");
     if (result.invalid) values[5].className = values[6].className = values[7].className = "warn";
@@ -401,6 +401,19 @@
   function checkPrices() {
     const old = watched;
     watched = priceSnapshot();
+    if (panel) {
+      let direction = "";
+      try {
+        if (watched && !watched.trigger.disabled && !watched.loss.disabled) {
+          const entry = sizing.positive(watched.entry), stop = sizing.positive(watched.stop);
+          direction = entry > stop ? "Long" : entry < stop ? "Short" : "";
+        }
+      } catch { /* Missing or incomplete price. */ }
+      if (panel.dataset.direction !== direction) {
+        panel.dataset.direction = direction;
+        panel.querySelector('[data-mode="Auto"]').setAttribute("aria-description", direction);
+      }
+    }
     if (!old || !watched || old.url !== watched.url ||
         old.trigger !== watched.trigger || old.loss !== watched.loss) return;
     if (!samePrice(old.entry, watched.entry) || !samePrice(old.stop, watched.stop)) {
