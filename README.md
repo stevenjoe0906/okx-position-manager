@@ -22,3 +22,9 @@ Dashes mean there is no current result. Check the English field labels, unit, ba
 ## Development
 
 No build step. Run `node test_math.cjs`. For the simulated form, install Python Playwright and run `python -m playwright install firefox`, then `ENGINE=firefox python test_panel.py`. The fixture intercepts all requests. Package unsigned source with `(cd extension && zip ../okx-position-manager.xpi *)`.
+
+## Clipboard SL (1.1)
+
+Firefox requires clipboardRead permission at installation. Monitoring starts Off. Select Long for stops below entry or Short for stops above entry. This filter does not select the OKX order side. With a valid trigger in a focused tab, the extension reads the current clipboard and polls every half second. It accepts a single positive price within 5% of entry, including US thousands separators. It enables TP/SL, fills an empty absolute SL field or updates its own previous value, and requests resizing. It never submits. The same accepted price is skipped until another is applied or you reselect the mode.
+
+Manual stop edits turn monitoring off. Select Off before copying unrelated numbers or changing trades. Monitoring pauses when unfocused and can use the current clipboard on return. A nearby number can be stale, private or unrelated. Accepted prices become visible to OKX. The extension does not log clipboard contents or save clipboard history. Verify side, stop and amount before submitting.

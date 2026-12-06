@@ -86,6 +86,124 @@
     high.hidden = bps !== 200;
   }
 
+  function clipboardControl(form, host) {
+    add(host, "div", "heading", "Clipboard SL · within 5%");
+    const controls = add(host, "div", "options");
+    const note = add(host, "div", "clipboard-status");
+    const say = text => { if (note.textContent !== text) note.textContent = text; };
+    let session, owned, timer;
+    function choose(side) {
+      clearTimeout(timer);
+      session = side === "Off" ? null : {side, url: location.href};
+      for (const button of controls.children)
+        button.setAttribute("aria-pressed", String(button.textContent === side));
+      say(session ? "Watching clipboard for " + side : "Off · Long or Short reads current and future copies.");
+      if (session) poll(session);
+    }
+    for (const side of ["Off", "Long", "Short"]) {
+      const button = add(controls, "button", "", side);
+      button.type = "button";
+      button.onclick = event => {
+        event.stopPropagation();
+        if (event.isTrusted) choose(side);
+      };
+    }
+    choose("Off");
+    function manual(event) {
+      if (panel !== host) {
+        form.removeEventListener("input", manual, true);
+        form.removeEventListener("click", manual, true);
+        return;
+      }
+      if (!event.isTrusted) return;
+      if ((event.type === "input" && event.target.matches('input[aria-label="Stop loss"]')) ||
+          (event.type === "click" && event.target.matches('input[type="checkbox"]') &&
+           !event.target.checked && event.target === session?.box)) {
+        owned = null;
+        choose("Off");
+      }
+    }
+    form.addEventListener("input", manual, true);
+    form.addEventListener("click", manual, true);
+
+    const enabled = el => el && !el.matches(":disabled") && !el.readOnly &&
+      !el.closest('[aria-disabled="true"]');
+    function context(s) {
+      if (session !== s || panel !== host || active() !== form || !visible(host) ||
+          location.href !== s.url || document.hidden || !document.hasFocus()) return;
+      const trigger = only([...form.querySelectorAll('input[aria-label="triggerPrice"]')].filter(visible));
+      const label = only([...form.querySelectorAll("label")].filter(el =>
+        visible(el) && el.innerText.trim() === "TP/SL"));
+      const box = label.control;
+      if (!enabled(trigger) || !enabled(box) || box.type !== "checkbox" ||
+          !form.contains(box) || !/\bTrigger\s+price\s*\(USDT\)/i.test(form.innerText)) return;
+      s.box = box;
+      return {trigger, box, entry: sizing.positive(trigger.value)};
+    }
+
+    async function poll(s) {
+      if (session !== s || panel !== host) return;
+      if (location.href !== s.url) { owned = null; choose("Off"); return; }
+      try {
+        const before = context(s);
+        if (!before) return;
+        let raw;
+        try { raw = await navigator.clipboard.readText(); }
+        catch {
+          if (session === s && document.hasFocus()) {
+            choose("Off");
+            say("Clipboard unavailable. Check Firefox permissions.");
+          }
+          return;
+        }
+        const now = context(s);
+        if (!now || now.trigger !== before.trigger || now.box !== before.box ||
+            now.entry !== before.entry) return;
+        let price;
+        try { price = sizing.positive(raw); }
+        catch { say("Waiting for a single price."); return; }
+        const distance = s.side === "Long" ? now.entry - price : price - now.entry;
+        if (distance <= 0n || distance * 20n > now.entry) {
+          say("Ignored · wrong side, equal price, or over 5% away.");
+          return;
+        }
+        if (s.used === price) {
+          say("Waiting for a different price. Review SL and Amount.");
+          return;
+        }
+        if (!now.box.checked) {
+          if (s.opening !== price) {
+            s.opening = price;
+            now.box.click();
+          }
+          return; // Re-read after OKX mounts the fields.
+        }
+        s.opening = null;
+        const loss = only([...form.querySelectorAll('input[aria-label="Stop loss"]')].filter(visible));
+        if (!enabled(loss) || document.activeElement === loss ||
+            !/\bSL\s+price\s*\(USDT\)/i.test(form.innerText)) return;
+        if (loss.value && (owned?.field !== loss || owned.url !== s.url ||
+            sizing.positive(loss.value) !== owned.price)) {
+          say("Existing SL protected.");
+          return;
+        }
+        s.used = price;
+        const value = raw.trim().replaceAll(",", "");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(loss, value);
+        loss.dispatchEvent(new Event("input", {bubbles:true}));
+        loss.dispatchEvent(new Event("change", {bubbles:true}));
+        if (sizing.positive(loss.value) !== price) throw Error();
+        owned = {field:loss, price, url:s.url};
+        say("Clipboard SL applied. Review SL and Amount.");
+        apply(selected, false);
+      } catch {
+        if (session === s) say("Check Trigger and SL price fields.");
+      } finally {
+        if (session === s && panel === host) timer = setTimeout(() => poll(s), 500);
+      }
+    }
+  }
+
   function mount() {
     panel = add(root, "section", "");
     panel.id = id;
@@ -102,6 +220,7 @@
         if (event.isTrusted) apply(bps);
       });
     }
+    clipboardControl(root, panel);
     const details = add(panel, "div", "");
     details.setAttribute("aria-live", "polite");
     invalid = add(add(details, "div", "heading", "Order Details"), "span", "warn", "Invalid Order");

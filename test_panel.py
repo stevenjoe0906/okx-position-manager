@@ -143,5 +143,30 @@ with sync_playwright() as pw:
     expect(panel).to_have_count(1)
     assert panel.evaluate("el=>el===document.forms[1].lastElementChild")
     assert "submit" not in page.evaluate("events")
+    page.goto("https://www.okx.com/trade-swap/soxs-usdt-swap")
+    page.route("**/api/**", lambda r: r.fulfill(json={"code":"0","data":[info]}))
+    page.evaluate("""() => {
+      window.copyPrice = '48';
+      Object.defineProperty(navigator, 'clipboard', {value:{readText:async()=>copyPrice}});
+      const sl = document.querySelector('[aria-label="Stop loss"]');
+      sl.value = ''; sl.hidden = true;
+      sl.insertAdjacentHTML('beforebegin','<input id="box" type="checkbox"><label for="box"><span>TP/SL</span></label>');
+      box.onchange = () => setTimeout(()=>sl.hidden = !box.checked, 100);
+    }""")
+    for name in ["math","panel"]:
+        page.add_script_tag(path=f"extension/{name}.js")
+    click("Long")
+    expect(panel.locator(".clipboard-status")).to_contain_text("Ignored")
+    expect(page.locator("#box")).not_to_be_checked()
+    page.evaluate("copyPrice='46.89'")
+    expect(stop).to_have_value("46.89")
+    expect(size).to_have_value("100")
+    page.evaluate("copyPrice='46.39'")
+    expect(size).to_have_value("50")
+    stop.fill("46")
+    expect(panel.get_by_role("button", name="Off")).to_have_attribute("aria-pressed","true")
+    click("Long")
+    expect(panel.locator(".clipboard-status")).to_contain_text("protected")
+    assert "submit" not in page.evaluate("events")
     browser.close()
 print("Panel checks passed")
