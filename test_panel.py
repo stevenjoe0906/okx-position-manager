@@ -45,7 +45,7 @@ with sync_playwright() as pw:
         panel.get_by_role("button", name=risk, exact=True).click()
 
     def blank():
-        expect(rows).to_have_text(["--"] * 11)
+        expect(rows).to_have_text(["--"] * 10)
 
     blank()
     held = []
@@ -91,8 +91,9 @@ with sync_playwright() as pw:
         assert panel.get_by_text("High Risk").is_visible() == (risk=="2%")
     expect(rows).to_have_text(["Long","100 SOXS","-50.00","1.06% · 0.50",
                                "1,579.67","15.80%","0.47x","-0.95","-2.37",
-                               "4,739.00 USDT","50.00 USDT"])
+                               "4,739.00 USDT"])
     assert page.evaluate("events") == ["input","change"] * 5
+    expect(panel.get_by_text("Risk Amount")).to_have_count(0)
     assert panel.evaluate("p => [...p.querySelectorAll('.card')].every(c => c.scrollWidth <= c.clientWidth)")
     for container in (panel, panel.locator(".summary")):
         expect(container).to_have_css("padding", "0px")

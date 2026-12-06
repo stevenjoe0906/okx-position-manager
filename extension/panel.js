@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const id = "position-manager-area";
-  const names = ["Direction", "Stop Loss Distance", "Risk Amount", "Position Amount",
+  const names = ["Direction", "Stop Loss Distance", null /* internal risk budget */, "Position Amount",
     "Position Value", "Margin Required", "Margin Usage", "Real Leverage (available balance)", "Maker fee (USDT)",
     "Taker fee (USDT)", "Estimated stop loss"];
   let selected = 50;
@@ -293,11 +293,9 @@
     add(pair, "span", "", " / ");
     metric(pair, 9);
     add(fee, "div", "muted", "Entry · Maker 0.02% / Taker 0.05%");
-    for (const i of [4, 2]) {
-      const line = add(details, "div", "detail");
-      add(line, "span", "label", names[i]);
-      metric(line, i);
-    }
+    const line = add(details, "div", "detail");
+    add(line, "span", "label", names[4]);
+    metric(line, 4);
     add(details, "div", "basis", "Margin % and real leverage × use available USDT.");
     message = add(details, "div", "note");
     reset();

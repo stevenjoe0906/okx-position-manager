@@ -13,7 +13,7 @@ See [V1 requirements](REQUIREMENTS.md).
 
 ## Limits and privacy
 
-Sizing uses available USDT and assumes execution at the trigger and stop prices. Risk Amount is the target budget. Quantity rounds down. Fees and slippage are excluded. Actual loss can exceed the budget and margin is only an estimate.
+Sizing uses available USDT and assumes execution at the trigger and stop prices. The selected risk percentage determines the budget. Quantity rounds down. Fees and slippage are excluded. Actual loss can exceed the budget and margin is only an estimate.
 
 Any programmatic price change in the same active fields can also trigger resizing. Price edits reuse verified rules for up to 60 seconds. A cache miss or valid click requests [public instrument metadata](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments) from the current OKX origin without credentials. Only the instrument ID and type are sent. No keys, storage or private endpoints. The extension supports live-listed linear swaps with base-denominated contract value and multiplier 1. It checks minimum and lot size against native constraints. Demo-specific rules may differ.
 
@@ -31,6 +31,6 @@ Manual stop edits turn monitoring off. Select Off before copying unrelated numbe
 
 ## Order details (1.3)
 
-Stop Loss shows the projected loss at the stop using rounded quantity, before fees and slippage. Risk Amount remains the budget. Real leverage equals entry notional divided by available USDT, which may differ from total equity. Estimated Fee shows alternative entry-only costs using fixed maker (0.02%) and taker (0.05%) assumptions. Actual rates may differ. Fees do not affect sizing.
+Stop Loss shows the projected loss at the stop using rounded quantity, before fees and slippage. The budget is used internally. Real leverage equals entry notional divided by available USDT, which may differ from total equity. Estimated Fee shows alternative entry-only costs using fixed maker (0.02%) and taker (0.05%) assumptions. Actual rates may differ. Fees do not affect sizing.
 
 Text Amount fields use the exchange quantity increment. HTML step applies to number fields. Verify the fractional amount remains in OKX after leaving the field.
