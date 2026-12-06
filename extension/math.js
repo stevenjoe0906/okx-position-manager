@@ -61,14 +61,26 @@ const sizing = (() => {
     if (!invalid && max !== null && quantity > max) throw Error("Above maximum quantity");
     const amount = exact(quantity);
     const money = (n, d) => display(n, d) + " USDT";
-    return {invalid, long, amount, rows: [
+    // Surface material rounding gaps without changing the sizing constraints.
+    const target = budget * scale;
+    const used = quantity * distance * 10000n;
+    const rounding = used * 100n <= target * 95n ?
+      "Risk used " + display(used * 100n, target) + "%. Quantity step " + exact(grid) +
+      " " + base + " (exchange " + exact(lot) + ", form " + (step ? exact(step) : "none") +
+      "). Next size " + exact(quantity + grid) + " would risk " +
+      money((quantity + grid) * distance, scale * scale) + "." : "";
+    return {invalid, long, amount, rounding, rows: [
       long ? "Long" : "Short",
-      exact(distance, 2) + " (" + display(distance * 100n, entry) + "%)",
+      display(distance * 100n, entry) + "% · " + exact(distance, 2),
       money(budget, scale * 10000n),
       amount + " " + base,
       money(value, scale * scale),
       money(value, scale * leverage),
-      display(value * 100n, limit) + "%"
+      display(value * 100n, limit) + "%",
+      display(value, balance * scale) + "x",
+      "-" + display(value * 2n, scale * scale * 10000n),
+      "-" + display(value * 5n, scale * scale * 10000n),
+      "-" + money(quantity * distance, scale * scale)
     ]};
   }
   return {decimal, positive, rules, calculate};

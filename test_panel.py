@@ -37,15 +37,15 @@ with sync_playwright() as pw:
     for name in ["math","panel"]:
         page.add_script_tag(path=f"extension/{name}.js")
     panel = page.locator("#position-manager-area")
-    rows = panel.locator(".detail span:last-child")
+    rows = panel.locator("[data-metric]")
     size = page.locator("[name=size]")
-    stop = page.get_by_label("Stop loss")
+    stop = page.get_by_label("Stop loss", exact=True)
 
     def click(risk="0.5%"):
         panel.get_by_role("button", name=risk, exact=True).click()
 
     def blank():
-        expect(rows).to_have_text(["--"] * 7)
+        expect(rows).to_have_text(["--"] * 9)
 
     blank()
     held = []
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     expect(size).to_have_value("")
     assert len(held) == 1
     held[0].fulfill(json={"code":"0","data":[info]})
-    expect(rows.nth(3)).to_have_text("25 SOXS")
+    expect(rows.first).to_have_text("25 SOXS")
     assert page.evaluate("events") == ["input","change"]
     page.unroute("**/api/**", hold)
     entry.fill("47.39")
@@ -82,28 +82,37 @@ with sync_playwright() as pw:
       document.querySelector('[aria-label="triggerPrice"]').value='47.39';
       document.querySelector('[aria-label="Stop loss"]').value='46.89';
     }""")
-    expect(rows.nth(3)).to_have_text("100 SOXS")
+    expect(rows.first).to_have_text("100 SOXS")
     page.evaluate("events.length=0")
     for risk, qty in [("0.25%","50"),("1%","200"),("2%","400"),("0.5%","100"),("0.5%","100")]:
         click(risk)
-        expect(rows.nth(3)).to_have_text(qty+" SOXS")
+        expect(rows.first).to_have_text(qty+" SOXS")
         expect(size).to_have_value(qty)
         assert panel.get_by_text("High Risk").is_visible() == (risk=="2%")
-    expect(rows).to_have_text(["Long","0.50 (1.06%)","50.00 USDT","100 SOXS",
-                               "4,739.00 USDT","1,579.67 USDT","15.80%"])
+    expect(rows).to_have_text(["100 SOXS","-50.00","1.06% · 0.50",
+                               "1,579.67","15.80%","0.47x","-0.95","-2.37",
+                               "4,739.00 USDT"])
     assert page.evaluate("events") == ["input","change"] * 5
+    expect(panel.get_by_text("Stop Loss from Clipboard", exact=True)).to_be_visible()
+    expect(panel.locator(".position")).not_to_contain_text("Long")
+    expect(panel.get_by_text("Risk Amount")).to_have_count(0)
+    assert panel.evaluate("p => [...p.querySelectorAll('.card')].every(c => c.scrollWidth <= c.clientWidth)")
+    for container in (panel, panel.locator(".summary")):
+        expect(container).to_have_css("padding", "0px")
+        expect(container).to_have_css("background-color", "rgb(255, 255, 255)")
+        expect(container).to_have_css("border-radius", "0px")
     if os.getenv("SCREENSHOT"):
         panel.screenshot(path=os.environ["SCREENSHOT"])
     stop.fill("47.89")
-    expect(rows.first).to_have_text("Short")
+    expect(rows.first).to_have_class("short")
     stop.fill("47.34")
     expect(panel.get_by_text("Invalid Order")).to_be_visible()
-    expect(rows.nth(5)).to_have_text("15,796.67 USDT")
+    expect(rows.nth(3)).to_have_text("15,796.67")
     for raw in ["","47.39","0","-2","1,23","Infinity"]:
         stop.fill(raw)
         blank()
     stop.fill("46.89")
-    expect(rows.first).to_have_text("Long")
+    expect(rows.first).to_have_class("long")
     for selector,bad in [("[role=combobox] span","Amount (USDT)"),(".index_value__abc","100 BTC"),
                           (".order-settings-box button","0x")]:
         el = page.locator(selector)
@@ -130,9 +139,12 @@ with sync_playwright() as pw:
     expect(size).to_have_value("100")
     assert page.evaluate("events.length") == 14
     info.update(ctVal="0.03",lotSz="1")
-    size.evaluate("el=>el.step='0.01'")
+    size.evaluate("el=>{el.type='number';el.removeAttribute('max')}")
     click()
-    expect(rows.nth(3)).to_have_text("99.99 SOXS")
+    expect(rows.first).to_have_text("99 SOXS")
+    size.evaluate("el=>el.type='text'")
+    click()
+    expect(rows.first).to_have_text("99.99 SOXS")
     page.evaluate("history.pushState({}, '', '/trade-swap/btc-usdt-swap')")
     blank()
     click()
@@ -142,6 +154,67 @@ with sync_playwright() as pw:
     page.evaluate("document.forms[0].hidden=true")
     expect(panel).to_have_count(1)
     assert panel.evaluate("el=>el===document.forms[1].lastElementChild")
+    assert "submit" not in page.evaluate("events")
+    info.update(ctVal="1")
+    page.goto("https://www.okx.com/trade-swap/soxs-usdt-swap")
+    page.add_style_tag(path="extension/panel.css")
+    page.route("**/api/**", lambda r: r.fulfill(json={"code":"0","data":[info]}))
+    page.evaluate("""() => {
+      window.copyPrice = '47.39';
+      Object.defineProperty(navigator, 'clipboard', {value:{readText:async()=>copyPrice}});
+      const sl = document.querySelector('[aria-label="Stop loss"]');
+      sl.value = ''; sl.hidden = true;
+      sl.insertAdjacentHTML('beforebegin','<input id="box" type="checkbox"><label for="box"><span>TP/SL</span></label>');
+      box.onchange = () => setTimeout(()=>sl.hidden = !box.checked, 100);
+    }""")
+    for name in ["math","panel"]:
+        page.add_script_tag(path=f"extension/{name}.js")
+    expect(panel.get_by_role("button", name="Auto")).to_have_attribute("aria-pressed","true")
+    expect(panel.locator(".clipboard-status")).to_contain_text("equal to entry")
+    page.evaluate("copyPrice='51'")
+    expect(panel.locator(".clipboard-status")).to_contain_text("over 5%")
+    expect(panel).to_have_attribute("data-direction","")
+    expect(panel.locator("[data-mode=Auto]")).to_have_css("background-color","rgb(71, 85, 105)")
+    expect(panel.locator("[data-mode=Auto]")).to_have_css("color","rgb(255, 255, 255)")
+    expect(page.locator("#box")).not_to_be_checked()
+    page.locator("label[for=box]").evaluate("el=>el.hidden=true")
+    expect(panel.locator(".clipboard-status")).to_contain_text("TP/SL label · visible matches: 0")
+    page.locator("label[for=box]").evaluate("el=>el.hidden=false")
+    page.evaluate("copyPrice='46.89'")
+    expect(stop).to_have_value("46.89")
+    expect(size).to_have_value("100")
+    expect(panel.locator(".clipboard-status")).to_be_hidden()
+    expect(panel.locator("[data-mode=Auto]")).to_have_css("background-color","rgb(49, 189, 101)")
+    expect(panel.locator("[data-mode][aria-pressed=true]")).to_have_css("color","rgb(255, 255, 255)")
+    page.evaluate("copyPrice='49.39'")
+    expect(stop).to_have_value("49.39")
+    expect(size).to_have_value("25")
+    expect(panel.locator(".clipboard-status")).to_be_hidden()
+    expect(panel.locator("[data-mode=Auto]")).to_have_css("background-color","rgb(235, 75, 109)")
+    expect(panel.locator("[data-mode][aria-pressed=true]")).to_have_css("color","rgb(255, 255, 255)")
+    page.mouse.move(0, 0)
+    neutral = "rgba(0, 0, 0, 0)"
+    for mode in ["Long","Short"]:
+        expect(panel.locator(f"[data-mode={mode}]")).to_have_css("background-color", neutral)
+    click("Short")
+    expect(panel.locator("[data-mode=Short]")).to_have_css("background-color","rgb(235, 75, 109)")
+    expect(panel.locator("[data-mode][aria-pressed=true]")).to_have_css("color","rgb(255, 255, 255)")
+    expect(panel.locator("[data-mode=Auto]")).to_have_css("background-color", neutral)
+    click("Long")
+    long_button = panel.locator("[data-mode=Long]")
+    expect(long_button).to_have_css("background-color","rgb(49, 189, 101)")
+    expect(panel.locator("[data-mode][aria-pressed=true]")).to_have_css("color","rgb(255, 255, 255)")
+    expect(panel.locator("[data-mode=Short]")).to_have_css("background-color", neutral)
+    risk_button = panel.get_by_role("button", name="0.5%", exact=True)
+    expect(long_button).to_have_css("box-shadow", risk_button.evaluate("el=>getComputedStyle(el).boxShadow"))
+    expect(long_button).to_have_css("border-top-width","0px")
+    expect(panel.locator(".clipboard-status")).to_contain_text("wrong side")
+    page.evaluate("copyPrice='46.39'")
+    expect(size).to_have_value("50")
+    stop.fill("46")
+    expect(panel.get_by_role("button", name="Off")).to_have_attribute("aria-pressed","true")
+    click("Long")
+    expect(panel.locator(".clipboard-status")).to_contain_text("protected")
     assert "submit" not in page.evaluate("events")
     browser.close()
 print("Panel checks passed")
