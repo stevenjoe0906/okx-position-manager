@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     panel = page.locator("#position-manager-area")
     rows = panel.locator("[data-metric]")
     size = page.locator("[name=size]")
-    stop = page.get_by_label("Stop loss")
+    stop = page.get_by_label("Stop loss", exact=True)
 
     def click(risk="0.5%"):
         panel.get_by_role("button", name=risk, exact=True).click()
