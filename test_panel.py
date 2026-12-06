@@ -94,6 +94,10 @@ with sync_playwright() as pw:
                                "4,739.00 USDT","50.00 USDT"])
     assert page.evaluate("events") == ["input","change"] * 5
     assert panel.evaluate("p => [...p.querySelectorAll('.card')].every(c => c.scrollWidth <= c.clientWidth)")
+    for container in (panel, panel.locator(".summary")):
+        expect(container).to_have_css("padding", "0px")
+        expect(container).to_have_css("background-color", "rgb(255, 255, 255)")
+        expect(container).to_have_css("border-radius", "0px")
     if os.getenv("SCREENSHOT"):
         panel.screenshot(path=os.environ["SCREENSHOT"])
     stop.fill("47.89")
