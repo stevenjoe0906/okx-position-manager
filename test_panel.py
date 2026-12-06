@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     for name in ["math","panel"]:
         page.add_script_tag(path=f"extension/{name}.js")
     panel = page.locator("#position-manager-area")
-    rows = panel.locator(".detail span:last-child")
+    rows = panel.locator("[data-metric]")
     size = page.locator("[name=size]")
     stop = page.get_by_label("Stop loss")
 
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
         panel.get_by_role("button", name=risk, exact=True).click()
 
     def blank():
-        expect(rows).to_have_text(["--"] * 7)
+        expect(rows).to_have_text(["--"] * 11)
 
     blank()
     held = []
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     expect(size).to_have_value("")
     assert len(held) == 1
     held[0].fulfill(json={"code":"0","data":[info]})
-    expect(rows.nth(3)).to_have_text("25 SOXS")
+    expect(rows.nth(1)).to_have_text("25 SOXS")
     assert page.evaluate("events") == ["input","change"]
     page.unroute("**/api/**", hold)
     entry.fill("47.39")
@@ -82,23 +82,25 @@ with sync_playwright() as pw:
       document.querySelector('[aria-label="triggerPrice"]').value='47.39';
       document.querySelector('[aria-label="Stop loss"]').value='46.89';
     }""")
-    expect(rows.nth(3)).to_have_text("100 SOXS")
+    expect(rows.nth(1)).to_have_text("100 SOXS")
     page.evaluate("events.length=0")
     for risk, qty in [("0.25%","50"),("1%","200"),("2%","400"),("0.5%","100"),("0.5%","100")]:
         click(risk)
-        expect(rows.nth(3)).to_have_text(qty+" SOXS")
+        expect(rows.nth(1)).to_have_text(qty+" SOXS")
         expect(size).to_have_value(qty)
         assert panel.get_by_text("High Risk").is_visible() == (risk=="2%")
-    expect(rows).to_have_text(["Long","0.50 (1.06%)","50.00 USDT","100 SOXS",
-                               "4,739.00 USDT","1,579.67 USDT","15.80%"])
+    expect(rows).to_have_text(["Long","100 SOXS","-50.00","1.06% · 0.50",
+                               "1,579.67","15.80%","0.47x","-0.95","-2.37",
+                               "4,739.00 USDT","50.00 USDT"])
     assert page.evaluate("events") == ["input","change"] * 5
+    assert panel.evaluate("p => [...p.querySelectorAll('.card')].every(c => c.scrollWidth <= c.clientWidth)")
     if os.getenv("SCREENSHOT"):
         panel.screenshot(path=os.environ["SCREENSHOT"])
     stop.fill("47.89")
     expect(rows.first).to_have_text("Short")
     stop.fill("47.34")
     expect(panel.get_by_text("Invalid Order")).to_be_visible()
-    expect(rows.nth(5)).to_have_text("15,796.67 USDT")
+    expect(rows.nth(4)).to_have_text("15,796.67")
     for raw in ["","47.39","0","-2","1,23","Infinity"]:
         stop.fill(raw)
         blank()
@@ -132,7 +134,7 @@ with sync_playwright() as pw:
     info.update(ctVal="0.03",lotSz="1")
     size.evaluate("el=>el.step='0.01'")
     click()
-    expect(rows.nth(3)).to_have_text("99.99 SOXS")
+    expect(rows.nth(1)).to_have_text("99.99 SOXS")
     page.evaluate("history.pushState({}, '', '/trade-swap/btc-usdt-swap')")
     blank()
     click()

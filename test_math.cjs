@@ -8,13 +8,14 @@ const info = {instId:"SOXS-USDT-SWAP",instType:"SWAP",ctType:"linear",settleCcy:
   state:"live",ctValCcy:"SOXS",ctMult:"1",ctVal:"1",lotSz:"1",minSz:"1"};
 const run = (params={},meta={},risk=50) =>
   calculate({...p,...params},rules({...info,...meta},"SOXS"),risk);
-assert.deepEqual(run().rows,["Long","0.50 (1.06%)","50.00 USDT","100 SOXS",
-  "4,739.00 USDT","1,579.67 USDT","15.80%"]);
+assert.deepEqual(run().rows,["Long","1.06% · 0.50","50.00 USDT","100 SOXS",
+  "4,739.00 USDT","1,579.67 USDT","15.80%","0.47x","-0.95","-2.37","-50.00 USDT"]);
 assert.equal(run({stop:d("47.89")}).rows[0],"Short");
 assert.equal(run({stop:d("47.34")}).invalid,true);
 assert.equal(run({entry:d("300"),stop:d("299.5")}).invalid,false);
 assert.equal(run({step:d("0.01")},{ctVal:"0.03"}).amount,"99.99");
 assert.equal(run({stop:d("46.889999999999999999")}).amount,"99");
+assert.equal(run({stop:d("46.88")}).rows[10], "-49.98 USDT");
 for (const r of [25,50,100,200]) assert.equal(run({}, {}, r).amount,String(2*r));
 for (const bad of ["","0","-1","1,00","Infinity","1e2","20 USD"]) assert.throws(()=>d(bad));
 for (const meta of [{minSz:"101"},{lotSz:""},{ctType:"inverse"},{ctValCcy:"BTC"}])

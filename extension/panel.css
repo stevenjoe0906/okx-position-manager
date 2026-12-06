@@ -57,3 +57,48 @@
 #position-manager-area [hidden] { display: none; }
 #position-manager-area .options:has(+ .clipboard-status) { margin-bottom: 6px; }
 #position-manager-area .clipboard-status { margin-bottom: 16px; }
+
+#position-manager-area .summary {
+  background: #141923;
+  color: #edf2fa;
+  border: 1px solid #30394a;
+  border-radius: 12px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+#position-manager-area .position,
+#position-manager-area .caption {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ccd5e3;
+}
+#position-manager-area .position { font-size: 16px; line-height: 22px; flex-wrap: wrap; }
+#position-manager-area [data-metric="0"] { font-size: 12px; }
+#position-manager-area [data-metric="3"] { margin-left: auto; font-size: 18px; font-weight: 700; }
+#position-manager-area .cards {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  margin: 10px 0 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #30394a;
+}
+#position-manager-area .card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 8px;
+  background: #1c2534;
+  border: 1px solid #333f53;
+  border-radius: 8px;
+}
+#position-manager-area .fee { grid-column: 1 / -1; }
+#position-manager-area .badge { margin-left: auto; background: #354154; border-radius: 12px; padding: 2px 8px; }
+#position-manager-area :is([data-metric="10"],[data-metric="5"],.pair) { font-size: 16px; font-weight: 700; line-height: 21px; }
+#position-manager-area .pair { font-size: 18px; }
+#position-manager-area :is(.usage,[data-metric="1"],.muted,.basis) { margin-top: auto; color: #b2bfd2; }
+#position-manager-area .basis { margin-top: 8px; }
+#position-manager-area .summary .long { color: #25df96; }
+#position-manager-area .summary :is(.short,.warn,.note,[data-metric="10"],[data-metric="9"]) { color: #ff737e; }
+#position-manager-area [data-metric="8"] { color: #ff83b5; }

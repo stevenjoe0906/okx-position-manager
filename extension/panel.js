@@ -2,7 +2,8 @@
   "use strict";
   const id = "position-manager-area";
   const names = ["Direction", "Stop Loss Distance", "Risk Amount", "Position Amount",
-    "Position Value", "Margin Required", "Margin Usage"];
+    "Position Value", "Margin Required", "Margin Usage", "Real Leverage (available balance)", "Maker fee (USDT)",
+    "Taker fee (USDT)", "Estimated stop loss"];
   let selected = 50;
   let root, panel, buttons, values, high, invalid, message, current, cached;
   const edits = new WeakMap();
@@ -88,7 +89,7 @@
 
   let clipboardMode = "Auto", clipboardURL;
   function clipboardControl(form, host) {
-    add(host, "div", "heading", "Clipboard SL · 1.2.0 · 5%");
+    add(host, "div", "heading", "Clipboard SL · 1.3.0 · 5%");
     const controls = add(host, "div", "options");
     const note = add(host, "div", "clipboard-status");
     const say = text => { if (note.textContent !== text) note.textContent = text; };
@@ -256,12 +257,47 @@
     clipboardControl(root, panel);
     const details = add(panel, "div", "");
     details.setAttribute("aria-live", "polite");
-    invalid = add(add(details, "div", "heading", "Order Details"), "span", "warn", "Invalid Order");
-    values = names.map(name => {
+    invalid = add(add(details, "div", "heading", "Order Details · USDT"), "span", "warn", "Invalid Order");
+    details.className = "summary";
+    values = [];
+    function metric(parent, i) {
+      const el = add(parent, "span", "");
+      el.dataset.metric = String(i);
+      el.setAttribute("aria-label", names[i]);
+      values[i] = el;
+    }
+    const position = add(details, "div", "position");
+    add(position, "span", "", "Position");
+    metric(position, 0);
+    metric(position, 3);
+    const cards = add(details, "div", "cards");
+    function card(title, cls) {
+      const el = add(cards, "div", "card " + cls);
+      add(el, "div", "caption", title);
+      return el;
+    }
+    const stop = card("Stop Loss", "stop");
+    metric(stop, 10);
+    metric(stop, 1);
+    const margin = card("Margin Required", "margin");
+    metric(margin, 5);
+    const usage = add(margin, "div", "usage");
+    metric(usage, 6);
+    add(usage, "span", "", " · ");
+    metric(usage, 7);
+    const fee = card("Estimated Fee · USDT", "fee");
+    add(fee.firstElementChild, "span", "badge", "M / T");
+    const pair = add(fee, "div", "pair");
+    metric(pair, 8);
+    add(pair, "span", "", " / ");
+    metric(pair, 9);
+    add(fee, "div", "muted", "Entry · Maker 0.02% / Taker 0.05%");
+    for (const i of [4, 2]) {
       const line = add(details, "div", "detail");
-      add(line, "span", "label", name);
-      return add(line, "span", "");
-    });
+      add(line, "span", "label", names[i]);
+      metric(line, i);
+    }
+    add(details, "div", "basis", "Margin % and real leverage × use available USDT.");
     message = add(details, "div", "note");
     reset();
     select(selected);
@@ -339,11 +375,11 @@
       await new Promise(resolve => requestAnimationFrame(resolve));
       if (!unchanged(p)) return;
     }
-    values.forEach((el,i) => { el.textContent = result.rows[i]; });
-    values[0].className = result.long ? "long" : "short";
+    values.forEach((el,i) => { el.textContent = (i === 5 || i === 10) ? result.rows[i].replace(" USDT", "") : result.rows[i]; });
+    values[3].className = values[0].className = result.long ? "long" : "short";
     invalid.hidden = !result.invalid;
     message.textContent = result.invalid ? "Insufficient available balance" : "";
-    if (result.invalid) values[5].className = values[6].className = "warn";
+    if (result.invalid) values[5].className = values[6].className = values[7].className = "warn";
   }
 
   // Chart drags can change .value without an event or DOM mutation.

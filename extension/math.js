@@ -63,12 +63,16 @@ const sizing = (() => {
     const money = (n, d) => display(n, d) + " USDT";
     return {invalid, long, amount, rows: [
       long ? "Long" : "Short",
-      exact(distance, 2) + " (" + display(distance * 100n, entry) + "%)",
+      display(distance * 100n, entry) + "% · " + exact(distance, 2),
       money(budget, scale * 10000n),
       amount + " " + base,
       money(value, scale * scale),
       money(value, scale * leverage),
-      display(value * 100n, limit) + "%"
+      display(value * 100n, limit) + "%",
+      display(value, balance * scale) + "x",
+      "-" + display(value * 2n, scale * scale * 10000n),
+      "-" + display(value * 5n, scale * scale * 10000n),
+      "-" + money(quantity * distance, scale * scale)
     ]};
   }
   return {decimal, positive, rules, calculate};
