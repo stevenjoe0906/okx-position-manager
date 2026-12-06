@@ -157,6 +157,7 @@ with sync_playwright() as pw:
     assert "submit" not in page.evaluate("events")
     info.update(ctVal="1")
     page.goto("https://www.okx.com/trade-swap/soxs-usdt-swap")
+    page.add_style_tag(path="extension/panel.css")
     page.route("**/api/**", lambda r: r.fulfill(json={"code":"0","data":[info]}))
     page.evaluate("""() => {
       window.copyPrice = '47.39';
