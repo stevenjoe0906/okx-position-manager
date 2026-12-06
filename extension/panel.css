@@ -55,3 +55,5 @@
 #position-manager-area .note { color: #db5c66; }
 #position-manager-area .note:not(:empty) { margin-top: 8px; }
 #position-manager-area [hidden] { display: none; }
+#position-manager-area .options:has(> button:last-child:nth-child(3)) { grid-template-columns: repeat(3, minmax(0,1fr)); margin-bottom: 6px; }
+#position-manager-area .clipboard-status { margin-bottom: 16px; }
