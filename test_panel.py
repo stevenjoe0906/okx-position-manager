@@ -7,6 +7,7 @@ html = """
 <form class="place-order-inner-common">
 <div class="order-settings-box"><button>3x</button></div>
 Trigger price(USDT)<input aria-label="triggerPrice" value="47.39">
+<br>TP price (USDT)<input type="text" inputmode="decimal" aria-label="Take profit" step="0.01">
 <br>SL price (USDT)<input aria-label="Stop loss" value="46.89">
 <div data-testid="max-asset">Available <span class="index_value__abc">10,000 USDT</span></div>
 <div class="size-input"><label><div role="combobox"><span>Amount (SOXS)</span></div></label>
@@ -92,6 +93,17 @@ with sync_playwright() as pw:
     expect(rows).to_have_text(["100 SOXS","-50.00","1.06% · 0.50",
                                "1,579.67","15.80%","0.47x","-0.95","-2.37",
                                "4,739.00 USDT"])
+    details = rows.all_text_contents()
+    tp = page.get_by_label("Take profit", exact=True)
+    tp.press_sequentially("48.25")
+    expect(rows).to_have_text(details)
+    tp.press("Tab")
+    expect(rows).to_have_text(details)
+    for price in ("49.18", ""):
+        tp.fill(price)
+        tp.press("Tab")
+        expect(rows).to_have_text(details)
+        expect(size).to_have_value("100")
     assert page.evaluate("events") == ["input","change"] * 5
     expect(panel.get_by_text("Stop Loss from Clipboard", exact=True)).to_be_visible()
     expect(panel.locator(".position")).not_to_contain_text("Long")
