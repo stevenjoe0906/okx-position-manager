@@ -86,21 +86,24 @@
     high.hidden = bps !== 200;
   }
 
+  let clipboardMode = "Auto", clipboardURL;
   function clipboardControl(form, host) {
-    add(host, "div", "heading", "Clipboard SL · 1.1.1 · 5%");
+    add(host, "div", "heading", "Clipboard SL · 1.2.0 · 5%");
     const controls = add(host, "div", "options");
     const note = add(host, "div", "clipboard-status");
     const say = text => { if (note.textContent !== text) note.textContent = text; };
     let session, owned, timer;
     function choose(side) {
       clearTimeout(timer);
+      clipboardMode = side;
+      clipboardURL = location.href;
       session = side === "Off" ? null : {side, url: location.href};
       for (const button of controls.children)
         button.setAttribute("aria-pressed", String(button.textContent === side));
-      say(session ? "Watching clipboard for " + side : "Off · Long or Short reads current and future copies.");
+      say(session ? "Watching clipboard for " + side : "Off · clipboard monitoring paused.");
       if (session) poll(session);
     }
-    for (const side of ["Off", "Long", "Short"]) {
+    for (const side of ["Off", "Auto", "Long", "Short"]) {
       const button = add(controls, "button", "", side);
       button.type = "button";
       button.onclick = event => {
@@ -108,7 +111,7 @@
         if (event.isTrusted) choose(side);
       };
     }
-    choose("Off");
+    choose(clipboardURL && clipboardURL !== location.href ? "Off" : clipboardMode);
     function manual(event) {
       if (panel !== host) {
         form.removeEventListener("input", manual, true);
@@ -181,7 +184,8 @@
         let price;
         try { price = sizing.positive(raw); }
         catch { say("Clipboard read · expected one positive number."); return; }
-        const distance = s.side === "Long" ? now.entry - price : price - now.entry;
+        const direction = s.side === "Auto" ? (price < now.entry ? "Long" : "Short") : s.side;
+        const distance = direction === "Long" ? now.entry - price : price - now.entry;
         if (distance <= 0n || distance * 20n > now.entry) {
           say("Ignored · " + (distance === 0n ? "equal to entry." : distance < 0n ? "wrong side." : "over 5% away."));
           return;
@@ -192,7 +196,7 @@
             retained = now.box.checked && owned?.price === price && visible(owned.field) &&
               form.contains(owned.field) && sizing.positive(owned.field.value) === price;
           } catch { /* Cleared or reformatted by OKX. */ }
-          say(retained ? "SL filled · verify Amount below." :
+          say(retained ? direction + " · SL filled · verify Amount below." :
             "SL not retained · check OKX, then reselect mode.");
           return;
         }
@@ -223,7 +227,7 @@
         loss.dispatchEvent(new Event("change", {bubbles:true}));
         if (sizing.positive(loss.value) !== price) throw Error();
         owned = {field:loss, price, url:s.url};
-        say("Clipboard SL applied. Review SL and Amount.");
+        say(direction + " · Clipboard SL applied. Review SL and Amount.");
         apply(selected, false);
       } catch {
         if (session === s) say("Check Trigger and SL price fields.");

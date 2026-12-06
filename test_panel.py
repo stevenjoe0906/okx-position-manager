@@ -147,7 +147,7 @@ with sync_playwright() as pw:
     page.goto("https://www.okx.com/trade-swap/soxs-usdt-swap")
     page.route("**/api/**", lambda r: r.fulfill(json={"code":"0","data":[info]}))
     page.evaluate("""() => {
-      window.copyPrice = '48';
+      window.copyPrice = '47.39';
       Object.defineProperty(navigator, 'clipboard', {value:{readText:async()=>copyPrice}});
       const sl = document.querySelector('[aria-label="Stop loss"]');
       sl.value = ''; sl.hidden = true;
@@ -156,8 +156,10 @@ with sync_playwright() as pw:
     }""")
     for name in ["math","panel"]:
         page.add_script_tag(path=f"extension/{name}.js")
-    click("Long")
-    expect(panel.locator(".clipboard-status")).to_contain_text("Ignored")
+    expect(panel.get_by_role("button", name="Auto")).to_have_attribute("aria-pressed","true")
+    expect(panel.locator(".clipboard-status")).to_contain_text("equal to entry")
+    page.evaluate("copyPrice='51'")
+    expect(panel.locator(".clipboard-status")).to_contain_text("over 5%")
     expect(page.locator("#box")).not_to_be_checked()
     page.locator("label[for=box]").evaluate("el=>el.hidden=true")
     expect(panel.locator(".clipboard-status")).to_contain_text("TP/SL label · visible matches: 0")
@@ -165,6 +167,13 @@ with sync_playwright() as pw:
     page.evaluate("copyPrice='46.89'")
     expect(stop).to_have_value("46.89")
     expect(size).to_have_value("100")
+    expect(panel.locator(".clipboard-status")).to_contain_text("Long")
+    page.evaluate("copyPrice='49.39'")
+    expect(stop).to_have_value("49.39")
+    expect(size).to_have_value("25")
+    expect(panel.locator(".clipboard-status")).to_contain_text("Short")
+    click("Long")
+    expect(panel.locator(".clipboard-status")).to_contain_text("wrong side")
     page.evaluate("copyPrice='46.39'")
     expect(size).to_have_value("50")
     stop.fill("46")

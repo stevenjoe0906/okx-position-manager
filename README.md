@@ -7,7 +7,7 @@ See [V1 requirements](REQUIREMENTS.md).
 ## Try it in demo trading
 
 1. Download and unpack this branch. Open `about:debugging#/runtime/this-firefox` in Firefox, choose **Load Temporary Add-on**, and select `extension/manifest.json`. Reload OKX and allow site access if prompted. Temporary installs end when Firefox restarts.
-2. Choose Trigger, enable TP/SL and use absolute USDT prices and base-asset Amount. Enter the trigger and stop prices.
+2. For a manual test, select Off under Clipboard SL. Choose Trigger, enable TP/SL and use absolute USDT prices and base-asset Amount. Enter the trigger and stop prices.
 3. Changing either price by typing or dragging a chart line automatically resizes at the selected risk (initially 0.5%). Click any percentage to recalculate and refresh quantity limits. Verify direction, quantity and OKX's own order value. The extension never clicks a trading button.
 4. Change the pair or leverage and check that the details clear. **The old amount may still be in OKX.** Recalculate and review before submitting. Also check an empty stop and a stop close enough to exceed available margin.
 
@@ -23,8 +23,8 @@ Dashes mean there is no current result. Check the English field labels, unit, ba
 
 No build step. Run `node test_math.cjs`. For the simulated form, install Python Playwright and run `python -m playwright install firefox`, then `ENGINE=firefox python test_panel.py`. The fixture intercepts all requests. Package unsigned source with `(cd extension && zip ../okx-position-manager.xpi *)`.
 
-## Clipboard SL (1.1)
+## Clipboard SL (1.2)
 
-Firefox requires clipboardRead permission at installation. Monitoring starts Off. Select Long for stops below entry or Short for stops above entry. This filter does not select the OKX order side. With a valid trigger in a focused tab, the extension reads the current clipboard and polls every half second. It accepts a single positive price within 5% of entry, including US thousands separators. It enables TP/SL, fills an empty absolute SL field or updates its own previous value, and requests resizing. It never submits. The same accepted price is skipped until another is applied or you reselect the mode.
+Firefox requires clipboardRead permission at installation. Each page load starts in Auto, which reads the existing clipboard once the trigger is valid and infers Long below entry or Short above entry. Equal prices are ignored. Long and Short restrict the accepted side. Off pauses monitoring until you select another mode or reload. Changing the URL within the page turns monitoring off. This filter does not select the OKX order side. With a valid trigger in a focused tab, the extension reads the current clipboard and polls every half second. It accepts a single positive price within 5% of entry, including US thousands separators. It enables TP/SL, fills an empty absolute SL field or updates its own previous value, and requests resizing. It never submits. The same accepted price is skipped until another is applied or you reselect the mode.
 
 Manual stop edits turn monitoring off. Select Off before copying unrelated numbers or changing trades. Monitoring pauses when unfocused and can use the current clipboard on return. A nearby number can be stale, private or unrelated. Accepted prices become visible to OKX. The extension does not log clipboard contents or save clipboard history. Verify side, stop and amount before submitting.
