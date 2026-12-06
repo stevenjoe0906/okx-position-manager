@@ -443,6 +443,8 @@
     document.addEventListener(type, event => {
       const field = event.target;
       if (!root?.contains(field)) return;
+      // TP is independent of sizing. Leave price tracking and pending calculations intact.
+      if (field.matches('input[aria-label="Take profit" i]')) return;
       if (event.isTrusted && visible(field) &&
           field.matches('input[aria-label="triggerPrice"],input[aria-label="Stop loss"]')) {
         // A blur change often repeats the last input. Don't overwrite a manual amount.
