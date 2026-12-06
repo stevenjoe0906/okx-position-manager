@@ -21,3 +21,12 @@ for (const bad of ["","0","-1","1,00","Infinity","1e2","20 USD"]) assert.throws(
 for (const meta of [{minSz:"101"},{lotSz:""},{ctType:"inverse"},{ctValCcy:"BTC"}])
   assert.throws(()=>run({},meta));
 console.log("Sizing checks passed");
+
+const gap = {balance:d("8000"), entry:d("400"), stop:d("385")};
+const coarse = run(gap, {ctVal:"0.01"});
+assert.equal(coarse.rows[2], "40.00 USDT");
+assert.equal(coarse.rows[10], "-30.00 USDT");
+assert.match(coarse.rounding, /exchange 0\.01, form 1.*45\.00 USDT/);
+assert.equal(run({...gap, step:null}, {ctVal:"0.01"}).rows[10], "-39.90 USDT");
+assert.equal(run(gap).amount, "2");
+assert.equal(run().rounding, "");

@@ -378,7 +378,7 @@
     values.forEach((el,i) => { el.textContent = (i === 5 || i === 10) ? result.rows[i].replace(" USDT", "") : result.rows[i]; });
     values[3].className = values[0].className = result.long ? "long" : "short";
     invalid.hidden = !result.invalid;
-    message.textContent = result.invalid ? "Insufficient available balance" : "";
+    message.textContent = [result.invalid ? "Insufficient available balance." : "", result.rounding].filter(Boolean).join(" ");
     if (result.invalid) values[5].className = values[6].className = values[7].className = "warn";
   }
 
