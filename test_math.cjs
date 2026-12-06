@@ -30,3 +30,10 @@ assert.match(coarse.rounding, /exchange 0\.01, form 1.*45\.00 USDT/);
 assert.equal(run({...gap, step:null}, {ctVal:"0.01"}).rows[10], "-39.90 USDT");
 assert.equal(run(gap).amount, "2");
 assert.equal(run().rounding, "");
+
+const eth = {...p, base:"ETH", balance:d("4134.2"), entry:d("2000"), stop:d("1988.29")};
+const ethRules = {lot:d("0.001"), minimum:d("0.001")};
+assert.match(calculate(eth, ethRules, 50).rounding, /56.65%/);
+const fractional = calculate({...eth,step:null}, ethRules, 50);
+assert.equal(fractional.amount, "1.765");
+assert.equal(fractional.rows[10], "-20.67 USDT");

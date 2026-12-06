@@ -32,3 +32,5 @@ Manual stop edits turn monitoring off. Select Off before copying unrelated numbe
 ## Order details (1.3)
 
 Stop Loss shows the projected loss at the stop using rounded quantity, before fees and slippage. Risk Amount remains the budget. Real leverage equals entry notional divided by available USDT, which may differ from total equity. Estimated Fee shows alternative entry-only costs using fixed maker (0.02%) and taker (0.05%) assumptions. Actual rates may differ. Fees do not affect sizing.
+
+Text Amount fields use the exchange quantity increment. HTML step applies to number fields. Verify the fractional amount remains in OKX after leaving the field.

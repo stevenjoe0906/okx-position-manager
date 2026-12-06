@@ -136,7 +136,10 @@ with sync_playwright() as pw:
     expect(size).to_have_value("100")
     assert page.evaluate("events.length") == 14
     info.update(ctVal="0.03",lotSz="1")
-    size.evaluate("el=>el.step='0.01'")
+    size.evaluate("el=>{el.type='number';el.removeAttribute('max')}")
+    click()
+    expect(rows.nth(1)).to_have_text("99 SOXS")
+    size.evaluate("el=>el.type='text'")
     click()
     expect(rows.nth(1)).to_have_text("99.99 SOXS")
     page.evaluate("history.pushState({}, '', '/trade-swap/btc-usdt-swap')")

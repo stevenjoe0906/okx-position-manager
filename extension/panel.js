@@ -57,7 +57,8 @@
     if (entry === stop) throw Error("Equal prices");
     return {base, url: location.href, trigger, loss, size, row, lev, entry, stop,
       balance: positive(raw), leverage: positive(lev.innerText.trim().slice(0,-1)),
-      step: size.step && size.step !== "any" ? positive(size.step) :
+      // HTML step does not constrain text inputs, even with inputmode="decimal".
+      step: size.type === "text" ? null : size.step && size.step !== "any" ? positive(size.step) :
         (size.type === "number" && !size.step ? positive("1") : null),
       min: size.min ? decimal(size.min) : 0n,
       // OKX uses the literal Infinity for an unbounded text input.
@@ -89,7 +90,7 @@
 
   let clipboardMode = "Auto", clipboardURL;
   function clipboardControl(form, host) {
-    add(host, "div", "heading", "Clipboard SL · 1.3.0 · 5%");
+    add(host, "div", "heading", "Clipboard SL · 1.3.1 · 5%");
     const controls = add(host, "div", "options");
     const note = add(host, "div", "clipboard-status");
     const say = text => { if (note.textContent !== text) note.textContent = text; };
@@ -367,7 +368,7 @@
       for (const type of ["input","change"]) {
         p.size.dispatchEvent(new Event(type, {bubbles:true}));
         try {
-          if (sizing.decimal(p.size.value) !== sizing.decimal(result.amount)) throw Error();
+          if (!p.size.validity.valid || sizing.decimal(p.size.value) !== sizing.decimal(result.amount)) throw Error();
           p.amount = p.size.value;
         } catch { reset("Check the OKX amount"); return; }
         if (!unchanged(p)) return;
