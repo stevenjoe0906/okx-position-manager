@@ -105,13 +105,14 @@
 #position-manager-area [data-metric="8"] { color: #b52a68; }
 
 #position-manager-area .clipboard-status:empty { display: none; }
+#position-manager-area button[aria-pressed="true"][data-mode="Auto"] { background: #475569; color: #fff; }
 #position-manager-area button[aria-pressed="true"][data-mode="Long"],
 #position-manager-area[data-direction="Long"] button[aria-pressed="true"][data-mode="Auto"] {
   background: #31bd65;
-  color: #111;
+  color: #fff;
 }
 #position-manager-area button[aria-pressed="true"][data-mode="Short"],
 #position-manager-area[data-direction="Short"] button[aria-pressed="true"][data-mode="Auto"] {
   background: #eb4b6d;
-  color: #111;
+  color: #fff;
 }
