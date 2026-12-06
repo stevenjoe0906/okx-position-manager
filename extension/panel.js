@@ -87,7 +87,7 @@
   }
 
   function clipboardControl(form, host) {
-    add(host, "div", "heading", "Clipboard SL · within 5%");
+    add(host, "div", "heading", "Clipboard SL · 1.1.1 · 5%");
     const controls = add(host, "div", "options");
     const note = add(host, "div", "clipboard-status");
     const say = text => { if (note.textContent !== text) note.textContent = text; };
@@ -128,17 +128,32 @@
 
     const enabled = el => el && !el.matches(":disabled") && !el.readOnly &&
       !el.closest('[aria-disabled="true"]');
+    function findOne(selector, name, filter = visible) {
+      const nodes = [...form.querySelectorAll(selector)].filter(filter);
+      if (nodes.length === 1) return nodes[0];
+      say(name + " · visible matches: " + nodes.length + " (expected 1).");
+    }
     function context(s) {
-      if (session !== s || panel !== host || active() !== form || !visible(host) ||
-          location.href !== s.url || document.hidden || !document.hasFocus()) return;
-      const trigger = only([...form.querySelectorAll('input[aria-label="triggerPrice"]')].filter(visible));
-      const label = only([...form.querySelectorAll("label")].filter(el =>
-        visible(el) && el.innerText.trim() === "TP/SL"));
+      if (session !== s || panel !== host || location.href !== s.url) return;
+      if (document.hidden || !document.hasFocus()) return say("Paused · focus the OKX tab.");
+      if (active() !== form || !visible(host)) return say("Paused · inactive order form.");
+      const trigger = findOne('input[aria-label="triggerPrice"]', "Trigger input");
+      if (!trigger) return;
+      if (!enabled(trigger)) return say("Trigger input disabled or read-only.");
+      if (!/\bTrigger\s+price\s*\(USDT\)/i.test(form.innerText))
+        return say("Trigger price (USDT) label missing.");
+      let entry;
+      try { entry = sizing.positive(trigger.value); }
+      catch { return say("Enter a positive trigger price."); }
+      const label = findOne("label", "TP/SL label", el =>
+        visible(el) && /^TP\s*\/\s*SL$/i.test(el.innerText.trim()));
+      if (!label) return;
       const box = label.control;
-      if (!enabled(trigger) || !enabled(box) || box.type !== "checkbox" ||
-          !form.contains(box) || !/\bTrigger\s+price\s*\(USDT\)/i.test(form.innerText)) return;
+      if (!box || box.type !== "checkbox" || !form.contains(box))
+        return say("TP/SL label has no linked checkbox in this form.");
+      if (!enabled(box)) return say("TP/SL checkbox disabled.");
       s.box = box;
-      return {trigger, box, entry: sizing.positive(trigger.value)};
+      return {trigger, box, entry};
     }
 
     async function poll(s) {
@@ -147,12 +162,16 @@
       try {
         const before = context(s);
         if (!before) return;
+        if (!navigator.clipboard?.readText) {
+          choose("Off");
+          return say("Off · clipboard API unavailable.");
+        }
         let raw;
         try { raw = await navigator.clipboard.readText(); }
-        catch {
+        catch (error) {
           if (session === s && document.hasFocus()) {
             choose("Off");
-            say("Clipboard unavailable. Check Firefox permissions.");
+            say(error.name === "NotAllowedError" ? "Off · clipboard access denied." : "Off · clipboard read failed.");
           }
           return;
         }
@@ -161,27 +180,37 @@
             now.entry !== before.entry) return;
         let price;
         try { price = sizing.positive(raw); }
-        catch { say("Waiting for a single price."); return; }
+        catch { say("Clipboard read · expected one positive number."); return; }
         const distance = s.side === "Long" ? now.entry - price : price - now.entry;
         if (distance <= 0n || distance * 20n > now.entry) {
-          say("Ignored · wrong side, equal price, or over 5% away.");
+          say("Ignored · " + (distance === 0n ? "equal to entry." : distance < 0n ? "wrong side." : "over 5% away."));
           return;
         }
         if (s.used === price) {
-          say("Waiting for a different price. Review SL and Amount.");
+          let retained = false;
+          try {
+            retained = now.box.checked && owned?.price === price && visible(owned.field) &&
+              form.contains(owned.field) && sizing.positive(owned.field.value) === price;
+          } catch { /* Cleared or reformatted by OKX. */ }
+          say(retained ? "SL filled · verify Amount below." :
+            "SL not retained · check OKX, then reselect mode.");
           return;
         }
         if (!now.box.checked) {
           if (s.opening !== price) {
             s.opening = price;
             now.box.click();
-          }
+            say("Opening TP/SL…");
+          } else say("TP/SL stayed unchecked · try checking it manually.");
           return; // Re-read after OKX mounts the fields.
         }
         s.opening = null;
-        const loss = only([...form.querySelectorAll('input[aria-label="Stop loss"]')].filter(visible));
-        if (!enabled(loss) || document.activeElement === loss ||
-            !/\bSL\s+price\s*\(USDT\)/i.test(form.innerText)) return;
+        const loss = findOne('input[aria-label="Stop loss"]', "SL input");
+        if (!loss) return;
+        if (!enabled(loss)) return say("SL input disabled or read-only.");
+        if (document.activeElement === loss) return say("Paused · click outside the SL field.");
+        if (!/\bSL\s+price\s*\(USDT\)/i.test(form.innerText))
+          return say("SL price (USDT) label missing · check units.");
         if (loss.value && (owned?.field !== loss || owned.url !== s.url ||
             sizing.positive(loss.value) !== owned.price)) {
           say("Existing SL protected.");
