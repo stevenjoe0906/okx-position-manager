@@ -57,8 +57,6 @@
 #position-manager-area .note { color: #c62639; }
 #position-manager-area .note:not(:empty) { margin-top: 8px; }
 #position-manager-area [hidden] { display: none; }
-#position-manager-area .options:has(+ .clipboard-status:not(:empty)) { margin-bottom: 6px; }
-#position-manager-area .clipboard-status { margin-bottom: 16px; }
 
 #position-manager-area .summary {
   background: #ffffff;
@@ -103,16 +101,3 @@
 #position-manager-area .summary .long { color: #087848; }
 #position-manager-area .summary :is(.short,.warn,.note,[data-metric="10"],[data-metric="9"]) { color: #c62639; }
 #position-manager-area [data-metric="8"] { color: #b52a68; }
-
-#position-manager-area .clipboard-status:empty { display: none; }
-#position-manager-area button[aria-pressed="true"][data-mode="Auto"] { background: #475569; color: #fff; }
-#position-manager-area button[aria-pressed="true"][data-mode="Long"],
-#position-manager-area[data-direction="Long"] button[aria-pressed="true"][data-mode="Auto"] {
-  background: #31bd65;
-  color: #fff;
-}
-#position-manager-area button[aria-pressed="true"][data-mode="Short"],
-#position-manager-area[data-direction="Short"] button[aria-pressed="true"][data-mode="Auto"] {
-  background: #eb4b6d;
-  color: #fff;
-}
