@@ -6,6 +6,7 @@
     "Taker fee (USDT)", "Estimated stop loss"];
   let selected = 50;
   let root, panel, buttons, values, high, invalid, message, current, cached;
+  let copiedStop, clipboardBusy = false;
   const edits = new WeakMap();
 
   function visible(node) {
@@ -32,17 +33,17 @@
     if (active() !== root || panel.parentElement !== root) throw Error("Inactive form");
     const all = selector => Array.from(root.querySelectorAll(selector)).filter(visible);
     const trigger = only(all('input[aria-label="triggerPrice"]'));
-    const loss = only(all('input[aria-label="Stop loss"]'));
+    const copied = copiedStop?.url === location.href && copiedStop.form === root ? copiedStop : null;
+    const loss = copied ? null : only(all('input[aria-label="Stop loss"]'));
     const size = only(all('.size-input input[name="size"]'));
-    for (const el of [trigger, loss, size]) {
+    for (const el of [trigger, loss, size].filter(Boolean)) {
       if (el.matches(":disabled") || el.readOnly || el.closest('[aria-disabled="true"]'))
         throw Error("Inactive input");
     }
     const base = instrument();
     const formText = root.innerText;
-    for (const pattern of [/\bTrigger\s+price\s*\(USDT\)/gi, /\bSL\s+price\s*\(USDT\)/gi]) {
-      only([...formText.matchAll(pattern)]);
-    }
+    only([...formText.matchAll(/\bTrigger\s+price\s*\(USDT\)/gi)]);
+    if (loss) only([...formText.matchAll(/\bSL\s+price\s*\(USDT\)/gi)]);
     const labels = [...size.closest(".size-input").innerText.matchAll(/\bAmount\s*\(\s*([^()]+?)\s*\)/gi)];
     if (only(labels)[1] !== base) throw Error("Unsupported amount unit");
     const row = only(all('[data-testid="max-asset"]'));
@@ -53,7 +54,8 @@
     const lev = only(all(".order-settings-box button")
       .filter(el => /^\d+(?:\.\d+)?x$/i.test(el.innerText.trim())));
     const {positive, decimal} = sizing;
-    const entry = positive(trigger.value), stop = positive(loss.value);
+    const entry = positive(trigger.value), stop = copied?.price ?? positive(loss.value);
+    if (copied && (stop > entry ? stop - entry : entry - stop) * 20n > entry) throw Error("Stop outside range");
     if (entry === stop) throw Error("Equal prices");
     return {base, url: location.href, trigger, loss, size, row, lev, entry, stop,
       balance: positive(raw), leverage: positive(lev.innerText.trim().slice(0,-1)),
@@ -232,11 +234,11 @@
   let watched;
   function priceSnapshot() {
     if (!root) return;
-    const fields = ["triggerPrice", "Stop loss"].map(label =>
-      Array.from(root.querySelectorAll('input[aria-label="' + label + '"]')).filter(visible));
-    if (fields.some(list => list.length !== 1)) return;
-    const [[trigger], [loss]] = fields;
-    return {url:location.href, trigger, loss, entry:trigger.value, stop:loss.value};
+    const triggers = [...root.querySelectorAll('input[aria-label="triggerPrice"]')].filter(visible);
+    const losses = [...root.querySelectorAll('input[aria-label="Stop loss"]')].filter(visible);
+    if (triggers.length !== 1) return;
+    const trigger = triggers[0], loss = losses.length === 1 ? losses[0] : null;
+    return {url:location.href, trigger, loss, entry:trigger.value, stop:loss?.value};
   }
 
   function samePrice(a, b) {
@@ -252,7 +254,7 @@
         old.trigger !== watched.trigger || old.loss !== watched.loss) return;
     if (!samePrice(old.entry, watched.entry) || !samePrice(old.stop, watched.stop)) {
       edits.set(watched.trigger, watched.entry);
-      edits.set(watched.loss, watched.stop);
+      if (watched.loss) edits.set(watched.loss, watched.stop);
       apply(selected, false);
     }
   }
@@ -261,6 +263,7 @@
     const next = active();
     if (root !== next || (panel && panel.parentElement !== next)) {
       if (panel) { reset(); panel.remove(); }
+      copiedStop = null;
       cached = null;
       watched = null;
       panel = null;
@@ -304,8 +307,38 @@
   // Cheap fast path: only read two input properties until a value changes.
   setInterval(() => {
     if (watched && !document.hidden &&
-        (watched.entry !== watched.trigger.value || watched.stop !== watched.loss.value)) sync();
+        (watched.entry !== watched.trigger.value || watched.stop !== watched.loss?.value)) sync();
   }, 50);
+  async function pollClipboard() {
+    if (clipboardBusy || !root || document.hidden || !document.hasFocus() || active() !== root) return;
+    const before = priceSnapshot();
+    if (!before || before.trigger.disabled || before.trigger.readOnly) return;
+    let entry;
+    try { entry = sizing.positive(before.entry); } catch { return; }
+    const form = root;
+    function stillActive() {
+      const now = priceSnapshot();
+      return form === root && active() === form && before.url === location.href &&
+        now?.trigger === before.trigger && now.entry === before.entry && !document.hidden && document.hasFocus();
+    }
+    clipboardBusy = true;
+    try {
+      const raw = await navigator.clipboard.readText();
+      if (!stillActive()) return;
+      let price;
+      try { price = sizing.positive(raw); } catch { return; }
+      const distance = price > entry ? price - entry : entry - price;
+      if (distance * 20n > entry || (copiedStop?.price === price && copiedStop.url === before.url)) return;
+      copiedStop = {form, url:before.url, price};
+      apply(selected, false);
+    } catch {
+      if (stillActive()) {
+        copiedStop = null;
+        if (!before.loss?.value) reset("Clipboard unavailable. Check Firefox permissions.");
+      }
+    } finally { clipboardBusy = false; }
+  }
+  setInterval(pollClipboard, 500);
   setInterval(() => { if (instrument() || panel) sync(); }, 400);
   sync();
 })();

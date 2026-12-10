@@ -167,5 +167,21 @@ with sync_playwright() as pw:
     expect(panel).to_have_count(1)
     assert panel.evaluate("el=>el===document.forms[1].lastElementChild")
     assert "submit" not in page.evaluate("events")
+    page.goto("https://www.okx.com/trade-swap/soxs-usdt-swap")
+    info.update(ctVal="1")
+    page.evaluate("""() => {
+      document.querySelector('[aria-label="Stop loss"]').remove();
+      document.forms[0].insertAdjacentHTML('beforeend','<label><input id="tpsl" type="checkbox">TP/SL</label>');
+      window.copied = '46.89';
+      Object.defineProperty(navigator, 'clipboard', {value:{readText:async()=>window.copied}});
+    }""")
+    for name in ["math","panel"]:
+        page.add_script_tag(path=f"extension/{name}.js")
+    expect(size).to_have_value("100")
+    page.evaluate("window.copied='48.39'")
+    expect(size).to_have_value("50")
+    expect(rows.first).to_have_class("short")
+    expect(page.locator("#tpsl")).not_to_be_checked()
+    expect(stop).to_have_count(0)
     browser.close()
 print("Panel checks passed")

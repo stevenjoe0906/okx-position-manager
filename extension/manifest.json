@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "OKX Position Manager",
   "version": "1.4.0",
+  "permissions": ["clipboardRead"],
   "description": "Size linear USDT perpetual trigger orders from available balance and stop distance.",
   "browser_specific_settings": {
     "gecko": {

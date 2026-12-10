@@ -7,8 +7,8 @@ See [V1 requirements](REQUIREMENTS.md).
 ## Try it in demo trading
 
 1. Download and unpack this branch. Open `about:debugging#/runtime/this-firefox` in Firefox, choose **Load Temporary Add-on**, and select `extension/manifest.json`. Reload OKX and allow site access if prompted. Temporary installs end when Firefox restarts.
-2. Choose Trigger, enable TP/SL and use absolute USDT prices and base-asset Amount. Enter the trigger and stop prices.
-3. Changing either price by typing or dragging a chart line automatically resizes at the selected risk (initially 0.5%). Click any percentage to recalculate and refresh quantity limits. Verify direction, quantity and OKX's own order value. The extension never clicks a trading button.
+2. Choose Trigger and base-asset Amount. Enter your trigger price, then copy your planned protective stop as a single USDT price within 5% of entry. With Firefox clipboard-read access, the focused OKX tab uses that price for sizing even with TP/SL off. Place your protective stop yourself after the entry fills.
+3. Changing the trigger price or copying another eligible stop automatically resizes at the selected risk (initially 0.5%). Click any percentage to recalculate and refresh quantity limits. Verify direction, quantity and OKX's own order value. The extension never clicks a trading button.
 4. Change the pair or leverage and check that the details clear. **The old amount may still be in OKX.** Recalculate and review before submitting. Also check an empty stop and a stop close enough to exceed available margin.
 
 ## Limits and privacy
