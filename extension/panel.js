@@ -6,6 +6,7 @@
     "Taker fee (USDT)", "Estimated stop loss"];
   let selected = 50;
   let root, panel, buttons, values, high, invalid, message, current, cached;
+  let copiedStop, clipboardBusy = false;
   const edits = new WeakMap();
 
   function visible(node) {
@@ -32,17 +33,17 @@
     if (active() !== root || panel.parentElement !== root) throw Error("Inactive form");
     const all = selector => Array.from(root.querySelectorAll(selector)).filter(visible);
     const trigger = only(all('input[aria-label="triggerPrice"]'));
-    const loss = only(all('input[aria-label="Stop loss"]'));
+    const copied = copiedStop?.url === location.href && copiedStop.form === root ? copiedStop : null;
+    const loss = copied ? null : only(all('input[aria-label="Stop loss"]'));
     const size = only(all('.size-input input[name="size"]'));
-    for (const el of [trigger, loss, size]) {
+    for (const el of [trigger, loss, size].filter(Boolean)) {
       if (el.matches(":disabled") || el.readOnly || el.closest('[aria-disabled="true"]'))
         throw Error("Inactive input");
     }
     const base = instrument();
     const formText = root.innerText;
-    for (const pattern of [/\bTrigger\s+price\s*\(USDT\)/gi, /\bSL\s+price\s*\(USDT\)/gi]) {
-      only([...formText.matchAll(pattern)]);
-    }
+    only([...formText.matchAll(/\bTrigger\s+price\s*\(USDT\)/gi)]);
+    if (loss) only([...formText.matchAll(/\bSL\s+price\s*\(USDT\)/gi)]);
     const labels = [...size.closest(".size-input").innerText.matchAll(/\bAmount\s*\(\s*([^()]+?)\s*\)/gi)];
     if (only(labels)[1] !== base) throw Error("Unsupported amount unit");
     const row = only(all('[data-testid="max-asset"]'));
@@ -53,7 +54,8 @@
     const lev = only(all(".order-settings-box button")
       .filter(el => /^\d+(?:\.\d+)?x$/i.test(el.innerText.trim())));
     const {positive, decimal} = sizing;
-    const entry = positive(trigger.value), stop = positive(loss.value);
+    const entry = positive(trigger.value), stop = copied?.price ?? positive(loss.value);
+    if (copied && (stop > entry ? stop - entry : entry - stop) * 20n > entry) throw Error("Stop outside range");
     if (entry === stop) throw Error("Equal prices");
     return {base, url: location.href, trigger, loss, size, row, lev, entry, stop,
       balance: positive(raw), leverage: positive(lev.innerText.trim().slice(0,-1)),
@@ -88,158 +90,6 @@
     high.hidden = bps !== 200;
   }
 
-  let clipboardMode = "Auto", clipboardURL;
-  function clipboardControl(form, host) {
-    add(host, "div", "heading", "Stop Loss from Clipboard");
-    const controls = add(host, "div", "options");
-    const note = add(host, "div", "clipboard-status");
-    const say = text => { if (note.textContent !== text) note.textContent = text; };
-    let session, owned, timer;
-    function choose(side) {
-      clearTimeout(timer);
-      clipboardMode = side;
-      clipboardURL = location.href;
-      session = side === "Off" ? null : {side, url: location.href};
-      for (const button of controls.children)
-        button.setAttribute("aria-pressed", String(button.textContent === side));
-      say(session ? "Watching clipboard for " + side : "Off · clipboard monitoring paused.");
-      if (session) poll(session);
-    }
-    for (const side of ["Off", "Auto", "Long", "Short"]) {
-      const button = add(controls, "button", "", side);
-      button.type = "button";
-      button.dataset.mode = side;
-      button.onclick = event => {
-        event.stopPropagation();
-        if (event.isTrusted) choose(side);
-      };
-    }
-    choose(clipboardURL && clipboardURL !== location.href ? "Off" : clipboardMode);
-    function manual(event) {
-      if (panel !== host) {
-        form.removeEventListener("input", manual, true);
-        form.removeEventListener("click", manual, true);
-        return;
-      }
-      if (!event.isTrusted) return;
-      if ((event.type === "input" && event.target.matches('input[aria-label="Stop loss"]')) ||
-          (event.type === "click" && event.target.matches('input[type="checkbox"]') &&
-           !event.target.checked && event.target === session?.box)) {
-        owned = null;
-        choose("Off");
-      }
-    }
-    form.addEventListener("input", manual, true);
-    form.addEventListener("click", manual, true);
-
-    const enabled = el => el && !el.matches(":disabled") && !el.readOnly &&
-      !el.closest('[aria-disabled="true"]');
-    function findOne(selector, name, filter = visible) {
-      const nodes = [...form.querySelectorAll(selector)].filter(filter);
-      if (nodes.length === 1) return nodes[0];
-      say(name + " · visible matches: " + nodes.length + " (expected 1).");
-    }
-    function context(s) {
-      if (session !== s || panel !== host || location.href !== s.url) return;
-      if (document.hidden || !document.hasFocus()) return say("Paused · focus the OKX tab.");
-      if (active() !== form || !visible(host)) return say("Paused · inactive order form.");
-      const trigger = findOne('input[aria-label="triggerPrice"]', "Trigger input");
-      if (!trigger) return;
-      if (!enabled(trigger)) return say("Trigger input disabled or read-only.");
-      if (!/\bTrigger\s+price\s*\(USDT\)/i.test(form.innerText))
-        return say("Trigger price (USDT) label missing.");
-      let entry;
-      try { entry = sizing.positive(trigger.value); }
-      catch { return say("Enter a positive trigger price."); }
-      const label = findOne("label", "TP/SL label", el =>
-        visible(el) && /^TP\s*\/\s*SL$/i.test(el.innerText.trim()));
-      if (!label) return;
-      const box = label.control;
-      if (!box || box.type !== "checkbox" || !form.contains(box))
-        return say("TP/SL label has no linked checkbox in this form.");
-      if (!enabled(box)) return say("TP/SL checkbox disabled.");
-      s.box = box;
-      return {trigger, box, entry};
-    }
-
-    async function poll(s) {
-      if (session !== s || panel !== host) return;
-      if (location.href !== s.url) { owned = null; choose("Off"); return; }
-      try {
-        const before = context(s);
-        if (!before) return;
-        if (!navigator.clipboard?.readText) {
-          choose("Off");
-          return say("Off · clipboard API unavailable.");
-        }
-        let raw;
-        try { raw = await navigator.clipboard.readText(); }
-        catch (error) {
-          if (session === s && document.hasFocus()) {
-            choose("Off");
-            say(error.name === "NotAllowedError" ? "Off · clipboard access denied." : "Off · clipboard read failed.");
-          }
-          return;
-        }
-        const now = context(s);
-        if (!now || now.trigger !== before.trigger || now.box !== before.box ||
-            now.entry !== before.entry) return;
-        let price;
-        try { price = sizing.positive(raw); }
-        catch { say("Clipboard read · expected one positive number."); return; }
-        const direction = s.side === "Auto" ? (price < now.entry ? "Long" : "Short") : s.side;
-        const distance = direction === "Long" ? now.entry - price : price - now.entry;
-        if (distance <= 0n || distance * 20n > now.entry) {
-          say("Ignored · " + (distance === 0n ? "equal to entry." : distance < 0n ? "wrong side." : "over 5% away."));
-          return;
-        }
-        if (s.used === price) {
-          let retained = false;
-          try {
-            retained = now.box.checked && owned?.price === price && visible(owned.field) &&
-              form.contains(owned.field) && sizing.positive(owned.field.value) === price;
-          } catch { /* Cleared or reformatted by OKX. */ }
-          say(retained ? "" :
-            "SL not retained · check OKX, then reselect mode.");
-          return;
-        }
-        if (!now.box.checked) {
-          if (s.opening !== price) {
-            s.opening = price;
-            now.box.click();
-            say("Opening TP/SL…");
-          } else say("TP/SL stayed unchecked · try checking it manually.");
-          return; // Re-read after OKX mounts the fields.
-        }
-        s.opening = null;
-        const loss = findOne('input[aria-label="Stop loss"]', "SL input");
-        if (!loss) return;
-        if (!enabled(loss)) return say("SL input disabled or read-only.");
-        if (document.activeElement === loss) return say("Paused · click outside the SL field.");
-        if (!/\bSL\s+price\s*\(USDT\)/i.test(form.innerText))
-          return say("SL price (USDT) label missing · check units.");
-        if (loss.value && (owned?.field !== loss || owned.url !== s.url ||
-            sizing.positive(loss.value) !== owned.price)) {
-          say("Existing SL protected.");
-          return;
-        }
-        s.used = price;
-        const value = raw.trim().replaceAll(",", "");
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(loss, value);
-        loss.dispatchEvent(new Event("input", {bubbles:true}));
-        loss.dispatchEvent(new Event("change", {bubbles:true}));
-        if (sizing.positive(loss.value) !== price) throw Error();
-        owned = {field:loss, price, url:s.url};
-        say("");
-        apply(selected, false);
-      } catch {
-        if (session === s) say("Check Trigger and SL price fields.");
-      } finally {
-        if (session === s && panel === host) timer = setTimeout(() => poll(s), 500);
-      }
-    }
-  }
-
   function mount() {
     panel = add(root, "section", "");
     panel.id = id;
@@ -256,7 +106,6 @@
         if (event.isTrusted) apply(bps);
       });
     }
-    clipboardControl(root, panel);
     const details = add(panel, "div", "");
     details.setAttribute("aria-live", "polite");
     invalid = add(add(details, "div", "heading", "Order Details"), "span", "warn", "Invalid Order");
@@ -385,11 +234,11 @@
   let watched;
   function priceSnapshot() {
     if (!root) return;
-    const fields = ["triggerPrice", "Stop loss"].map(label =>
-      Array.from(root.querySelectorAll('input[aria-label="' + label + '"]')).filter(visible));
-    if (fields.some(list => list.length !== 1)) return;
-    const [[trigger], [loss]] = fields;
-    return {url:location.href, trigger, loss, entry:trigger.value, stop:loss.value};
+    const triggers = [...root.querySelectorAll('input[aria-label="triggerPrice"]')].filter(visible);
+    const losses = [...root.querySelectorAll('input[aria-label="Stop loss"]')].filter(visible);
+    if (triggers.length !== 1) return;
+    const trigger = triggers[0], loss = losses.length === 1 ? losses[0] : null;
+    return {url:location.href, trigger, loss, entry:trigger.value, stop:loss?.value};
   }
 
   function samePrice(a, b) {
@@ -401,24 +250,11 @@
   function checkPrices() {
     const old = watched;
     watched = priceSnapshot();
-    if (panel) {
-      let direction = "";
-      try {
-        if (watched && !watched.trigger.disabled && !watched.loss.disabled) {
-          const entry = sizing.positive(watched.entry), stop = sizing.positive(watched.stop);
-          direction = entry > stop ? "Long" : entry < stop ? "Short" : "";
-        }
-      } catch { /* Missing or incomplete price. */ }
-      if (panel.dataset.direction !== direction) {
-        panel.dataset.direction = direction;
-        panel.querySelector('[data-mode="Auto"]').setAttribute("aria-description", direction);
-      }
-    }
     if (!old || !watched || old.url !== watched.url ||
         old.trigger !== watched.trigger || old.loss !== watched.loss) return;
     if (!samePrice(old.entry, watched.entry) || !samePrice(old.stop, watched.stop)) {
       edits.set(watched.trigger, watched.entry);
-      edits.set(watched.loss, watched.stop);
+      if (watched.loss) edits.set(watched.loss, watched.stop);
       apply(selected, false);
     }
   }
@@ -427,6 +263,7 @@
     const next = active();
     if (root !== next || (panel && panel.parentElement !== next)) {
       if (panel) { reset(); panel.remove(); }
+      copiedStop = null;
       cached = null;
       watched = null;
       panel = null;
@@ -470,8 +307,38 @@
   // Cheap fast path: only read two input properties until a value changes.
   setInterval(() => {
     if (watched && !document.hidden &&
-        (watched.entry !== watched.trigger.value || watched.stop !== watched.loss.value)) sync();
+        (watched.entry !== watched.trigger.value || watched.stop !== watched.loss?.value)) sync();
   }, 50);
+  async function pollClipboard() {
+    if (clipboardBusy || !root || document.hidden || !document.hasFocus() || active() !== root) return;
+    const before = priceSnapshot();
+    if (!before || before.trigger.disabled || before.trigger.readOnly) return;
+    let entry;
+    try { entry = sizing.positive(before.entry); } catch { return; }
+    const form = root;
+    function stillActive() {
+      const now = priceSnapshot();
+      return form === root && active() === form && before.url === location.href &&
+        now?.trigger === before.trigger && now.entry === before.entry && !document.hidden && document.hasFocus();
+    }
+    clipboardBusy = true;
+    try {
+      const raw = await navigator.clipboard.readText();
+      if (!stillActive()) return;
+      let price;
+      try { price = sizing.positive(raw); } catch { return; }
+      const distance = price > entry ? price - entry : entry - price;
+      if (distance * 20n > entry || (copiedStop?.price === price && copiedStop.url === before.url)) return;
+      copiedStop = {form, url:before.url, price};
+      apply(selected, false);
+    } catch {
+      if (stillActive()) {
+        copiedStop = null;
+        if (!before.loss?.value) reset("Clipboard unavailable. Check Firefox permissions.");
+      }
+    } finally { clipboardBusy = false; }
+  }
+  setInterval(pollClipboard, 500);
   setInterval(() => { if (instrument() || panel) sync(); }, 400);
   sync();
 })();
