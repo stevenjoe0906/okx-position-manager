@@ -55,7 +55,6 @@
       .filter(el => /^\d+(?:\.\d+)?x$/i.test(el.innerText.trim())));
     const {positive, decimal} = sizing;
     const entry = positive(trigger.value), stop = copied?.price ?? positive(loss.value);
-    if (copied && (stop > entry ? stop - entry : entry - stop) * 20n > entry) throw Error("Stop outside range");
     if (entry === stop) throw Error("Equal prices");
     return {base, url: location.href, trigger, loss, size, row, lev, entry, stop,
       balance: positive(raw), leverage: positive(lev.innerText.trim().slice(0,-1)),
@@ -313,8 +312,7 @@
     if (clipboardBusy || !root || document.hidden || !document.hasFocus() || active() !== root) return;
     const before = priceSnapshot();
     if (!before || before.trigger.disabled || before.trigger.readOnly) return;
-    let entry;
-    try { entry = sizing.positive(before.entry); } catch { return; }
+    try { sizing.positive(before.entry); } catch { return; }
     const form = root;
     function stillActive() {
       const now = priceSnapshot();
@@ -327,8 +325,7 @@
       if (!stillActive()) return;
       let price;
       try { price = sizing.positive(raw); } catch { return; }
-      const distance = price > entry ? price - entry : entry - price;
-      if (distance * 20n > entry || (copiedStop?.price === price && copiedStop.url === before.url)) return;
+      if (copiedStop?.price === price && copiedStop.url === before.url) return;
       copiedStop = {form, url:before.url, price};
       apply(selected, false);
     } catch {
